@@ -1,0 +1,137 @@
+/**
+ * @file prng.h
+ * @brief The library's random numbers: xoshiro256** with SplitMix64 seeding.
+ *
+ * xoshiro256** (Blackman and Vigna, 2018), as the authors' reference code
+ * has it: its output step reads s[1], not s[0]. The state is filled with the
+ * first four outputs of SplitMix64 (Vigna, 2015) started from the seed, as
+ * the reference code's seeding advice suggests. prng_child_seed derives the
+ * seeds of parallel streams from one seed, so streams need no shared state.
+ *
+ * @see http://xoshiro.di.unimi.it/xoshiro256starstar.c
+ *   The xoshiro256** reference code, David Blackman and Sebastiano Vigna,
+ *   2018.
+ * @see http://xoshiro.di.unimi.it/splitmix64.c
+ *   The SplitMix64 reference code, Sebastiano Vigna, 2015.
+ */
+
+#ifndef PRNG_H
+#define PRNG_H
+
+#include <stdint.h>
+
+/** The number of 64-bit words in the generator's state. */
+#define PRNG_STATE_WORDS 4
+
+/**
+ * The xoshiro256** generator: its state, four 64-bit words, as the authors'
+ * reference code's s[].
+ */
+struct prng {
+  /**
+   * The generator's state: four 64-bit words, as the reference code's s[].
+   */
+  uint64_t state[PRNG_STATE_WORDS];
+};
+
+/**
+ * Create a generator seeded with a 64-bit seed.
+ *
+ * The state is filled with the first four outputs of SplitMix64 started from
+ * the seed, through the same function that gives a stream's seed.
+ *
+ * @param uint64_t seed
+ *   The seed; any value works.
+ *
+ * @return struct prng*
+ *   The pointer to the new generator; otherwise NULL.
+ */
+struct prng *prng_create(uint64_t seed);
+
+/**
+ * Free a generator.
+ *
+ * @param struct prng *prng
+ *   The generator to free; NULL does nothing.
+ */
+void prng_destroy(struct prng *prng);
+
+/**
+ * Reseed an existing generator: refill its state in place.
+ *
+ * The state is filled with the first four outputs of SplitMix64 started from
+ * the seed, as prng_create does. A program that reuses one generator for
+ * several streams reseeds it with this function, so reseeding allocates
+ * nothing.
+ *
+ * @param struct prng *prng
+ *   The generator to reseed; NULL does nothing.
+ * @param uint64_t seed
+ *   The seed; any value works.
+ */
+void prng_seed(struct prng *prng, uint64_t seed);
+
+/**
+ * The generator's next output: one step of xoshiro256**.
+ *
+ * The step is the authors' reference code's; the output reads s[1], not s[0].
+ *
+ * @param struct prng *prng
+ *   The generator; NULL gives 0.
+ *
+ * @return uint64_t
+ *   The next 64-bit output; 0 for a NULL generator.
+ */
+uint64_t prng_next(struct prng *prng);
+
+/**
+ * The generator's next double in [0, 1).
+ *
+ * Formula: (next >> 11) * 0x1.0p-53, the top 53 bits of the output scaled by
+ * 2^-53. The shift leaves 53 bits, so the conversion to double is exact.
+ *
+ * @param struct prng *prng
+ *   The generator; NULL gives 0.
+ *
+ * @return double
+ *   The next double in [0, 1); 0 for a NULL generator.
+ */
+double prng_next_double(struct prng *prng);
+
+/**
+ * The generator's next integer in [0, n), by rejection.
+ *
+ * A modulo of the raw output would be biased, because 2^64 is not a multiple
+ * of n, so draws below a threshold are rejected first: the accepted range
+ * holds a multiple of n values, so every residue appears equally often. An
+ * empty range (n == 0) or a one-value range (n == 1) gives 0 without
+ * consuming a draw.
+ *
+ * @param struct prng *prng
+ *   The generator; NULL gives 0.
+ * @param uint64_t n
+ *   The size of the range [0, n).
+ *
+ * @return uint64_t
+ *   A uniform integer in [0, n); 0 for a NULL generator or n <= 1.
+ */
+uint64_t prng_next_below(struct prng *prng, uint64_t n);
+
+/**
+ * A stream's seed: SplitMix64's output step.
+ *
+ * Formula: mix(seed + (index + 1) * 0x9E3779B97F4A7C15), SplitMix64's output
+ * number index from seed, counting from 0. Any thread can compute it, so
+ * parallel streams are seeded from one seed without sharing state.
+ *
+ * @param uint64_t seed
+ *   The stream's seed; stream i of a seed s is child i of s.
+ * @param uint64_t index
+ *   The stream's index, counting from 0.
+ *
+ * @return uint64_t
+ *   The seed for that stream.
+ */
+uint64_t prng_child_seed(uint64_t seed, uint64_t index);
+
+#endif /* PRNG_H */
