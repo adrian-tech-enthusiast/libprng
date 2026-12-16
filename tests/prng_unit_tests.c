@@ -55,16 +55,13 @@ static const uint64_t below_sizes[] = {
 };
 
 // The number of range seeds and below sizes, from the tables above.
-static const size_t range_seed_count =
-  sizeof(range_seeds) / sizeof(range_seeds[0]);
-static const size_t below_size_count =
-  sizeof(below_sizes) / sizeof(below_sizes[0]);
+static const size_t range_seed_count = sizeof(range_seeds) / sizeof(range_seeds[0]);
+static const size_t below_size_count = sizeof(below_sizes) / sizeof(below_sizes[0]);
 
 // The seeds the reseeding check uses: a fresh generator and a reseeded one
 // must agree on them.
 static const uint64_t reseed_seeds[] = {0, 42};
-static const size_t reseed_seed_count =
-  sizeof(reseed_seeds) / sizeof(reseed_seeds[0]);
+static const size_t reseed_seed_count = sizeof(reseed_seeds) / sizeof(reseed_seeds[0]);
 
 // Check one seed's known answers: the first five outputs of a generator
 // seeded with it must match the known answers exactly.
@@ -80,8 +77,7 @@ static const size_t reseed_seed_count =
 //
 // Return value:
 //   0 when the case passed, otherwise 1.
-static int check_known_answers(uint64_t seed,
-  const uint64_t expected[PRNG_KNOWN_ANSWER_COUNT], const char *case_name) {
+static int check_known_answers(uint64_t seed, const uint64_t expected[PRNG_KNOWN_ANSWER_COUNT], const char *case_name) {
   // Create the generator the known answers are for.
   struct prng *prng = prng_create(seed);
   if (prng == NULL) {
@@ -96,8 +92,7 @@ static int check_known_answers(uint64_t seed,
     if (got == expected[i]) {
       printf("PASS: %s, output %zu\n", case_name, i);
     } else {
-      printf("FAIL: %s, output %zu (expected %" PRIx64 ", got %" PRIx64 ")\n",
-        case_name, i, expected[i], got);
+      printf("FAIL: %s, output %zu (expected %" PRIx64 ", got %" PRIx64 ")\n", case_name, i, expected[i], got);
       failures++;
     }
   }
@@ -134,8 +129,7 @@ static int check_double(void) {
   if (first_double == expected_first) {
     printf("PASS: the first double matches the formula on the known answer\n");
   } else {
-    printf("FAIL: the first double (expected %.20g, got %.20g)\n",
-      expected_first, first_double);
+    printf("FAIL: the first double (expected %.20g, got %.20g)\n", expected_first, first_double);
     failures++;
   }
 
@@ -157,11 +151,9 @@ static int check_double(void) {
     }
     prng_destroy(range_prng);
     if (in_range) {
-      printf("PASS: the doubles stay in [0, 1) for seed %" PRIx64 "\n",
-        range_seeds[s]);
+      printf("PASS: the doubles stay in [0, 1) for seed %" PRIx64 "\n", range_seeds[s]);
     } else {
-      printf("FAIL: a double left [0, 1) for seed %" PRIx64 "\n",
-        range_seeds[s]);
+      printf("FAIL: a double left [0, 1) for seed %" PRIx64 "\n", range_seeds[s]);
       failures++;
     }
   }
@@ -199,11 +191,9 @@ static int check_below(void) {
         }
       }
       if (in_range) {
-        printf("PASS: the integers stay in [0, %" PRIu64 ") for seed %" PRIx64
-          "\n", n, range_seeds[s]);
+        printf("PASS: the integers stay in [0, %" PRIu64 ") for seed %" PRIx64 "\n", n, range_seeds[s]);
       } else {
-        printf("FAIL: an integer left [0, %" PRIu64 ") for seed %" PRIx64 "\n",
-          n, range_seeds[s]);
+        printf("FAIL: an integer left [0, %" PRIu64 ") for seed %" PRIx64 "\n", n, range_seeds[s]);
         failures++;
       }
     }
@@ -265,8 +255,7 @@ static int check_below(void) {
   uint64_t one_value = prng_next_below(degenerate_prng, 1);
   uint64_t first_output = prng_next(degenerate_prng);
   prng_destroy(degenerate_prng);
-  if ((empty_range == 0) && (one_value == 0) &&
-    (first_output == known_outputs_seed_0[0])) {
+  if ((empty_range == 0) && (one_value == 0) && (first_output == known_outputs_seed_0[0])) {
     printf("PASS: n = 0 and n = 1 give 0 and consume no draw\n");
   } else {
     printf("FAIL: a degenerate n gave a wrong value or consumed a draw\n");
@@ -306,11 +295,9 @@ static int check_child_seed(void) {
     }
     prng_destroy(prng);
     if (agrees != 0) {
-      printf("PASS: the state fill agrees with prng_child_seed for seed %" PRIx64
-        "\n", range_seeds[s]);
+      printf("PASS: the state fill agrees with prng_child_seed for seed %" PRIx64 "\n", range_seeds[s]);
     } else {
-      printf("FAIL: the state fill disagrees with prng_child_seed for seed %" PRIx64
-        "\n", range_seeds[s]);
+      printf("FAIL: the state fill disagrees with prng_child_seed for seed %" PRIx64 "\n", range_seeds[s]);
       failures++;
     }
   }
@@ -394,11 +381,9 @@ static int check_reseed(void) {
     prng_destroy(reused_prng);
 
     if (same != 0) {
-      printf("PASS: reseeding gives the same outputs for seed %" PRIx64 "\n",
-        seed);
+      printf("PASS: reseeding gives the same outputs for seed %" PRIx64 "\n", seed);
     } else {
-      printf("FAIL: reseeding gave different outputs for seed %" PRIx64 "\n",
-        seed);
+      printf("FAIL: reseeding gave different outputs for seed %" PRIx64 "\n", seed);
       failures++;
     }
   }
@@ -470,10 +455,8 @@ int run_prng_unit_tests(void) {
   int failures = 0;
 
   // The known answers of issue #1.
-  failures += check_known_answers(UINT64_C(0), known_outputs_seed_0,
-    "the known answers for seed 0");
-  failures += check_known_answers(UINT64_C(42), known_outputs_seed_42,
-    "the known answers for seed 42");
+  failures += check_known_answers(UINT64_C(0), known_outputs_seed_0, "the known answers for seed 0");
+  failures += check_known_answers(UINT64_C(42), known_outputs_seed_42, "the known answers for seed 42");
 
   // The formulas and the cases.
   failures += check_double();
