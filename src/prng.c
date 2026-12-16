@@ -1,0 +1,181 @@
+/**
+ * @file prng.c
+ * @brief The library's random numbers: xoshiro256** with SplitMix64 seeding.
+ *
+ * The generator, its seeding and the derived seeds follow the authors'
+ * reference code (Blackman and Vigna, 2018; Vigna, 2015). The output reads
+ * s[1], not s[0]: a version written from memory with s[0] gives other
+ * numbers.
+ */
+
+#include <stdint.h>
+#include <stdlib.h>
+#include "../include/prng.h"
+
+// SplitMix64's additive constant: the odd golden-ratio constant of the
+// authors' reference code.
+static const uint64_t splitmix64_golden = UINT64_C(0x9E3779B97F4A7C15);
+
+// SplitMix64's two mixing multipliers, from the same reference code.
+static const uint64_t splitmix64_multiplier_first =
+  UINT64_C(0xBF58476D1CE4E5B9);
+static const uint64_t splitmix64_multiplier_second =
+  UINT64_C(0x94D049BB133111EB);
+
+// Rotate value left by bit_count bits, as the authors' reference code does.
+//
+// Formula: rotl(x, k) = (x << k) | (x >> (64 - k)).
+//
+// Arguments:
+//   value - the value to rotate.
+//   bit_count - the rotation width, in bits; the callers pass 7 and 45.
+//
+// Return value:
+//   The rotated value.
+static uint64_t rotate_left(uint64_t value, unsigned bit_count) {
+  // The two shifted halves, then their union.
+  uint64_t shifted_up = value << bit_count;
+  uint64_t shifted_down = value >> (64 - bit_count);
+  uint64_t rotated = shifted_up | shifted_down;
+  return rotated;
+}
+
+// SplitMix64's mixing steps on a state value: the reference code's three
+// mixings.
+//
+// Arguments:
+//   state - the state value to mix.
+//
+// Return value:
+//   The mixed value.
+static uint64_t splitmix64_mix(uint64_t state) {
+  // The three mixings, in the reference code's order.
+  uint64_t mixed = state;
+  mixed = (mixed ^ (mixed >> 30)) * splitmix64_multiplier_first;
+  mixed = (mixed ^ (mixed >> 27)) * splitmix64_multiplier_second;
+  uint64_t output = mixed ^ (mixed >> 31);
+  return output;
+}
+
+/** {@inheritdoc} */
+struct prng *prng_create(uint64_t seed) {
+  // Allocate the generator's storage.
+  struct prng *prng = malloc(sizeof *prng);
+  if (prng == NULL) {
+    return NULL;
+  }
+
+  // Fill its state from the seed.
+  prng_seed(prng, seed);
+
+  return prng;
+}
+
+/** {@inheritdoc} */
+void prng_destroy(struct prng *prng) {
+  // NULL-safe: there is nothing to free.
+  if (prng == NULL) {
+    return;
+  }
+
+  // The generator owns no children: freeing it is enough.
+  free(prng);
+}
+
+/** {@inheritdoc} */
+void prng_seed(struct prng *prng, uint64_t seed) {
+  // A NULL generator has nothing to refill.
+  if (prng == NULL) {
+    return;
+  }
+
+  // Fill the state with the first four SplitMix64 outputs from the seed,
+  // through the same function that gives a stream's seed, so the two cannot
+  // drift apart.
+  for (size_t i = 0; i < PRNG_STATE_WORDS; i++) {
+    prng->state[i] = prng_child_seed(seed, i);
+  }
+}
+
+/** {@inheritdoc} */
+uint64_t prng_next(struct prng *prng) {
+  // A NULL generator has no state to read.
+  if (prng == NULL) {
+    return 0;
+  }
+
+  // The output, one step of xoshiro256** (the authors' reference code):
+  // result = rotl(s[1] * 5, 7) * 9. The output reads s[1], not s[0].
+  uint64_t scrambled = prng->state[1] * UINT64_C(5);
+  uint64_t rotated = rotate_left(scrambled, 7);
+  uint64_t result = rotated * UINT64_C(9);
+
+  // The state update, in the reference code's order. The save keeps
+  // s[1] << 17 from before the update, since the update overwrites s[1].
+  uint64_t saved_shifted_s1 = prng->state[1] << 17;
+  prng->state[2] ^= prng->state[0];
+  prng->state[3] ^= prng->state[1];
+  prng->state[1] ^= prng->state[2];
+  prng->state[0] ^= prng->state[3];
+  prng->state[2] ^= saved_shifted_s1;
+  prng->state[3] = rotate_left(prng->state[3], 45);
+
+  return result;
+}
+
+/** {@inheritdoc} */
+double prng_next_double(struct prng *prng) {
+  // The next raw output.
+  uint64_t next = prng_next(prng);
+
+  // The double in [0, 1): the top 53 bits of the output, scaled by 2^-53.
+  // The shift leaves 53 bits, so the conversion to double is exact.
+  uint64_t top_bits = next >> 11;
+  double scaled = (double) top_bits;
+  double uniform = scaled * 0x1.0p-53;
+  return uniform;
+}
+
+/** {@inheritdoc} */
+uint64_t prng_next_below(struct prng *prng, uint64_t n) {
+  // A NULL generator has no state to read.
+  if (prng == NULL) {
+    return 0;
+  }
+
+  // An empty range (n == 0) or a one-value range (n == 1) can only give 0,
+  // and no draw is consumed for them.
+  if (n <= 1) {
+    return 0;
+  }
+
+  // The rejection: 2^64 is not a multiple of n, so the lowest 2^64 mod n
+  // values are rejected and the rest are taken modulo n. The threshold is
+  // 2^64 mod n, computed without forming 2^64, because
+  // (2^64 - n) mod n == 2^64 mod n.
+  uint64_t wrapped = UINT64_MAX - n + UINT64_C(1);   // 2^64 - n.
+  uint64_t threshold = wrapped % n;                  // 2^64 mod n.
+
+  // Draw until the value is in the unbiased range [threshold, 2^64), which
+  // holds a multiple of n values, so every residue appears equally often.
+  uint64_t draw;
+  do {
+    draw = prng_next(prng);
+  } while (draw < threshold);
+
+  // The residue, now uniform in [0, n).
+  uint64_t result = draw % n;
+  return result;
+}
+
+/** {@inheritdoc} */
+uint64_t prng_child_seed(uint64_t seed, uint64_t index) {
+  // SplitMix64's output number index from seed, counting from 0: the seed
+  // plus (index + 1) steps of the golden-ratio constant, then the mix. Any
+  // thread can compute it, so parallel streams are seeded from one seed
+  // without sharing state.
+  uint64_t steps = index + UINT64_C(1);
+  uint64_t offset = steps * splitmix64_golden;
+  uint64_t state = seed + offset;
+  return splitmix64_mix(state);
+}
