@@ -17,10 +17,8 @@
 static const uint64_t splitmix64_golden = UINT64_C(0x9E3779B97F4A7C15);
 
 // SplitMix64's two mixing multipliers, from the same reference code.
-static const uint64_t splitmix64_multiplier_first =
-  UINT64_C(0xBF58476D1CE4E5B9);
-static const uint64_t splitmix64_multiplier_second =
-  UINT64_C(0x94D049BB133111EB);
+static const uint64_t splitmix64_multiplier_first = UINT64_C(0xBF58476D1CE4E5B9);
+static const uint64_t splitmix64_multiplier_second = UINT64_C(0x94D049BB133111EB);
 
 // Rotate value left by bit_count bits, as the authors' reference code does.
 //
