@@ -312,7 +312,7 @@ static int check_below_degenerate(void) {
 //   PASS or FAIL lines, one per check.
 //
 // Return value:
-//   0 when every check passed, otherwise 1.
+//   0 when every check passed, otherwise the number of failed checks.
 static int check_below(void) {
   int failures = 0;
   failures += check_below_range();
