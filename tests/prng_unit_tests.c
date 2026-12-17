@@ -161,15 +161,14 @@ static int check_double(void) {
   return failures;
 }
 
-// Check the integer in [0, n): the range for every n and seed, that both
-// values of n = 2 appear, determinism, and the degenerate cases.
+// Check the integer range: for every n and seed, every draw stays below n.
 //
 // Outputs:
-//   PASS or FAIL lines, one per check.
+//   PASS or FAIL lines, one per n and seed pair.
 //
 // Return value:
-//   0 when every check passed, otherwise 1.
-static int check_below(void) {
+//   0 when every check passed, otherwise the number of failed checks.
+static int check_below_range(void) {
   int failures = 0;
 
   // The range: for every n and seed, every draw stays below n.
@@ -200,6 +199,19 @@ static int check_below(void) {
     prng_destroy(prng);
   }
 
+  return failures;
+}
+
+// Check that both values of n = 2 appear over enough draws.
+//
+// Outputs:
+//   One PASS or FAIL line.
+//
+// Return value:
+//   0 when the check passed, otherwise 1.
+static int check_below_two_values(void) {
+  int failures = 0;
+
   // Both values of n = 2 appear over enough draws (a stuck generator would
   // give only one).
   struct prng *two_prng = prng_create(0);
@@ -221,6 +233,19 @@ static int check_below(void) {
     printf("FAIL: n = 2 gave only one value\n");
     failures++;
   }
+
+  return failures;
+}
+
+// Check determinism: two generators seeded alike give the same integers.
+//
+// Outputs:
+//   One PASS or FAIL line.
+//
+// Return value:
+//   0 when the check passed, otherwise 1.
+static int check_below_determinism(void) {
+  int failures = 0;
 
   // The same seed gives the same sequence.
   struct prng *first_prng = prng_create(42);
@@ -248,6 +273,19 @@ static int check_below(void) {
     }
   }
 
+  return failures;
+}
+
+// Check the degenerate cases: n = 0 and n = 1 give 0 and consume no draw.
+//
+// Outputs:
+//   One PASS or FAIL line.
+//
+// Return value:
+//   0 when the check passed, otherwise 1.
+static int check_below_degenerate(void) {
+  int failures = 0;
+
   // The degenerate cases give 0 and consume no draw: the next raw output is
   // still the seed's first known answer.
   struct prng *degenerate_prng = prng_create(0);
@@ -262,6 +300,23 @@ static int check_below(void) {
     failures++;
   }
 
+  return failures;
+}
+
+// Check the integer in [0, n): the range for every n and seed, that both
+// values of n = 2 appear, determinism, and the degenerate cases.
+//
+// Outputs:
+//   PASS or FAIL lines, one per check.
+//
+// Return value:
+//   0 when every check passed, otherwise 1.
+static int check_below(void) {
+  int failures = 0;
+  failures += check_below_range();
+  failures += check_below_two_values();
+  failures += check_below_determinism();
+  failures += check_below_degenerate();
   return failures;
 }
 
