@@ -253,6 +253,8 @@ static int check_below_determinism(void) {
   if ((first_prng == NULL) || (second_prng == NULL)) {
     printf("FAIL: the integer determinism (prng_create returned NULL)\n");
     failures++;
+    prng_destroy(first_prng);
+    prng_destroy(second_prng);
   } else {
     int same = 1;
     for (size_t i = 0; i < PRNG_RANGE_DRAW_COUNT; i++) {
