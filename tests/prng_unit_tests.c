@@ -461,6 +461,8 @@ static int check_determinism(void) {
   struct prng *second_prng = prng_create(7);
   if ((first_prng == NULL) || (second_prng == NULL)) {
     printf("FAIL: the raw determinism (prng_create returned NULL)\n");
+    prng_destroy(first_prng);
+    prng_destroy(second_prng);
     return 1;
   }
 
