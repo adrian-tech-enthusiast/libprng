@@ -253,6 +253,8 @@ static int check_below_determinism(void) {
   if ((first_prng == NULL) || (second_prng == NULL)) {
     printf("FAIL: the integer determinism (prng_create returned NULL)\n");
     failures++;
+    prng_destroy(first_prng);
+    prng_destroy(second_prng);
   } else {
     int same = 1;
     for (size_t i = 0; i < PRNG_RANGE_DRAW_COUNT; i++) {
@@ -310,7 +312,7 @@ static int check_below_degenerate(void) {
 //   PASS or FAIL lines, one per check.
 //
 // Return value:
-//   0 when every check passed, otherwise 1.
+//   0 when every check passed, otherwise the number of failed checks.
 static int check_below(void) {
   int failures = 0;
   failures += check_below_range();
@@ -459,6 +461,8 @@ static int check_determinism(void) {
   struct prng *second_prng = prng_create(7);
   if ((first_prng == NULL) || (second_prng == NULL)) {
     printf("FAIL: the raw determinism (prng_create returned NULL)\n");
+    prng_destroy(first_prng);
+    prng_destroy(second_prng);
     return 1;
   }
 
