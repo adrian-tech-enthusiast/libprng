@@ -20,7 +20,9 @@
 
 #include <stdint.h>
 
-/** The number of 64-bit words in the generator's state. */
+/**
+ * The number of 64-bit words in the generator's state.
+ */
 #define PRNG_STATE_WORDS 4
 
 /**
