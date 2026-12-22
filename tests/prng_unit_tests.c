@@ -13,17 +13,25 @@
 #include "../include/prng.h"
 #include "prng_unit_tests.h"
 
-// The number of known answers the issue gives for each seed.
+/**
+ * The number of known answers the issue gives for each seed.
+ */
 #define PRNG_KNOWN_ANSWER_COUNT 5
 
-// The number of draws per range check: enough to exercise the rejection.
+/**
+ * The number of draws per range check: enough to exercise the rejection.
+ */
 #define PRNG_RANGE_DRAW_COUNT 2000
 
-// The number of indices the distinctness check uses.
+/**
+ * The number of indices the distinctness check uses.
+ */
 #define PRNG_DISTINCT_INDEX_COUNT 10
 
-// The known answers of issue #1, checked by an independent implementation
-// when the library was written: the first five outputs for seed 0.
+/**
+ * The known answers of issue #1, checked by an independent implementation
+ * when the library was written: the first five outputs for seed 0.
+ */
 static const uint64_t known_outputs_seed_0[PRNG_KNOWN_ANSWER_COUNT] = {
   UINT64_C(0x99ec5f36cb75f2b4),
   UINT64_C(0xbf6e1f784956452a),
@@ -32,7 +40,9 @@ static const uint64_t known_outputs_seed_0[PRNG_KNOWN_ANSWER_COUNT] = {
   UINT64_C(0xbba5ad4a1f842e59),
 };
 
-// The known answers for seed 42, from the same place.
+/**
+ * The known answers for seed 42, from the same place.
+ */
 static const uint64_t known_outputs_seed_42[PRNG_KNOWN_ANSWER_COUNT] = {
   UINT64_C(0x15780b2e0c2ec716),
   UINT64_C(0x6104d9866d113a7e),
@@ -41,11 +51,15 @@ static const uint64_t known_outputs_seed_42[PRNG_KNOWN_ANSWER_COUNT] = {
   UINT64_C(0xfde6dc7fe2ec5e64),
 };
 
-// The seeds the double and integer range checks draw from.
+/**
+ * The seeds the double and integer range checks draw from.
+ */
 static const uint64_t range_seeds[] = {0, 42, 12345};
 
-// The n values the integer range check draws from: small values, powers of
-// two, and the extremes.
+/**
+ * The n values the integer range check draws from: small values, powers of
+ * two, and the extremes.
+ */
 static const uint64_t below_sizes[] = {
   2, 3, 5, 16, 43, 1000,
   UINT64_C(4294967296),            // 2^32.
@@ -54,12 +68,16 @@ static const uint64_t below_sizes[] = {
   UINT64_C(18446744073709551615),  // 2^64 - 1.
 };
 
-// The number of range seeds and below sizes, from the tables above.
+/**
+ * The number of range seeds and below sizes, from the tables above.
+ */
 static const size_t range_seed_count = sizeof(range_seeds) / sizeof(range_seeds[0]);
 static const size_t below_size_count = sizeof(below_sizes) / sizeof(below_sizes[0]);
 
-// The seeds the reseeding check uses: a fresh generator and a reseeded one
-// must agree on them.
+/**
+ * The seeds the reseeding check uses: a fresh generator and a reseeded one
+ * must agree on them.
+ */
 static const uint64_t reseed_seeds[] = {0, 42};
 static const size_t reseed_seed_count = sizeof(reseed_seeds) / sizeof(reseed_seeds[0]);
 
