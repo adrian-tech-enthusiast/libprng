@@ -30,6 +30,8 @@
 struct prng {
   /**
    * The generator's state: four 64-bit words, as the reference code's s[].
+   *
+   * @var uint64_t state[PRNG_STATE_WORDS].
    */
   uint64_t state[PRNG_STATE_WORDS];
 };
@@ -134,4 +136,4 @@ uint64_t prng_next_below(struct prng *prng, uint64_t n);
  */
 uint64_t prng_child_seed(uint64_t seed, uint64_t index);
 
-#endif /* PRNG_H */
+#endif // PRNG_H

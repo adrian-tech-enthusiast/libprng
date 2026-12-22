@@ -20,16 +20,19 @@ static const uint64_t splitmix64_golden = UINT64_C(0x9E3779B97F4A7C15);
 static const uint64_t splitmix64_multiplier_first = UINT64_C(0xBF58476D1CE4E5B9);
 static const uint64_t splitmix64_multiplier_second = UINT64_C(0x94D049BB133111EB);
 
-// Rotate value left by bit_count bits, as the authors' reference code does.
-//
-// Formula: rotl(x, k) = (x << k) | (x >> (64 - k)).
-//
-// Arguments:
-//   value - the value to rotate.
-//   bit_count - the rotation width, in bits; the callers pass 7 and 45.
-//
-// Return value:
-//   The rotated value.
+/**
+ * Rotate value left by bit_count bits, as the authors' reference code does.
+ *
+ * Formula: rotl(x, k) = (x << k) | (x >> (64 - k)).
+ *
+ * @param uint64_t value
+ *   The value to rotate.
+ * @param unsigned bit_count
+ *   The rotation width, in bits; the callers pass 7 and 45.
+ *
+ * @return uint64_t
+ *   The rotated value.
+ */
 static uint64_t rotate_left(uint64_t value, unsigned bit_count) {
   // The two shifted halves, then their union.
   uint64_t shifted_up = value << bit_count;
@@ -38,14 +41,16 @@ static uint64_t rotate_left(uint64_t value, unsigned bit_count) {
   return rotated;
 }
 
-// SplitMix64's mixing steps on a state value: the reference code's three
-// mixings.
-//
-// Arguments:
-//   state - the state value to mix.
-//
-// Return value:
-//   The mixed value.
+/**
+ * SplitMix64's mixing steps on a state value: the reference code's three
+ * mixings.
+ *
+ * @param uint64_t state
+ *   The state value to mix.
+ *
+ * @return uint64_t
+ *   The mixed value.
+ */
 static uint64_t splitmix64_mix(uint64_t state) {
   // The three mixings, in the reference code's order.
   uint64_t mixed = state;
@@ -129,7 +134,7 @@ double prng_next_double(struct prng *prng) {
   // The double in [0, 1): the top 53 bits of the output, scaled by 2^-53.
   // The shift leaves 53 bits, so the conversion to double is exact.
   uint64_t top_bits = next >> 11;
-  double scaled = (double) top_bits;
+  double scaled = (double)top_bits;
   double uniform = scaled * 0x1.0p-53;
   return uniform;
 }

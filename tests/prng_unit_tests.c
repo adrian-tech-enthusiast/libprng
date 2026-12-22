@@ -63,20 +63,23 @@ static const size_t below_size_count = sizeof(below_sizes) / sizeof(below_sizes[
 static const uint64_t reseed_seeds[] = {0, 42};
 static const size_t reseed_seed_count = sizeof(reseed_seeds) / sizeof(reseed_seeds[0]);
 
-// Check one seed's known answers: the first five outputs of a generator
-// seeded with it must match the known answers exactly.
-//
-// Arguments:
-//   seed - the seed the known answers are for.
-//   expected - the five outputs, in order.
-//   case_name - what the case is, for the pass or fail line.
-//
-// Outputs:
-//   One line per output: PASS or FAIL, with the case name and, on a
-//   mismatch, the expected and got values.
-//
-// Return value:
-//   0 when the case passed, otherwise 1.
+/**
+ * Check one seed's known answers: the first five outputs of a generator
+ * seeded with it must match the known answers exactly.
+ *
+ * Prints one line per output: PASS or FAIL, with the case name and, on a
+ * mismatch, the expected and got values.
+ *
+ * @param uint64_t seed
+ *   The seed the known answers are for.
+ * @param const uint64_t expected[PRNG_KNOWN_ANSWER_COUNT]
+ *   The five outputs, in order.
+ * @param const char *case_name
+ *   What the case is, for the pass or fail line.
+ *
+ * @return int
+ *   0 when the case passed, otherwise 1.
+ */
 static int check_known_answers(uint64_t seed, const uint64_t expected[PRNG_KNOWN_ANSWER_COUNT], const char *case_name) {
   // Create the generator the known answers are for.
   struct prng *prng = prng_create(seed);
@@ -101,14 +104,15 @@ static int check_known_answers(uint64_t seed, const uint64_t expected[PRNG_KNOWN
   return failures;
 }
 
-// Check the double: the formula on the seed-0 known answer, and the range
-// [0, 1) over many draws for several seeds.
-//
-// Outputs:
-//   PASS or FAIL lines, one per check.
-//
-// Return value:
-//   0 when every check passed, otherwise 1.
+/**
+ * Check the double: the formula on the seed-0 known answer, and the range
+ * [0, 1) over many draws for several seeds.
+ *
+ * Prints PASS or FAIL lines, one per check.
+ *
+ * @return int
+ *   0 when every check passed, otherwise 1.
+ */
 static int check_double(void) {
   int failures = 0;
 
@@ -116,7 +120,7 @@ static int check_double(void) {
   // shift leaves 53 bits, so the value is exact.
   uint64_t first_output = known_outputs_seed_0[0];
   uint64_t top_bits = first_output >> 11;
-  double expected_first = (double) top_bits * 0x1.0p-53;
+  double expected_first = (double)top_bits * 0x1.0p-53;
 
   // The first double of a seed-0 generator must match it exactly.
   struct prng *prng = prng_create(0);
@@ -161,13 +165,35 @@ static int check_double(void) {
   return failures;
 }
 
-// Check the integer range: for every n and seed, every draw stays below n.
-//
-// Outputs:
-//   PASS or FAIL lines, one per n and seed pair.
-//
-// Return value:
-//   0 when every check passed, otherwise the number of failed checks.
+/**
+ * Tell whether many draws of prng_next_below() all stay below n.
+ *
+ * @param struct prng *prng
+ *   The generator to draw from.
+ * @param uint64_t n
+ *   The limit that no draw may reach.
+ *
+ * @return int
+ *   1 when every draw is below n, otherwise 0.
+ */
+static int draws_stay_below(struct prng *prng, uint64_t n) {
+  for (size_t i = 0; i < PRNG_RANGE_DRAW_COUNT; i++) {
+    uint64_t value = prng_next_below(prng, n);
+    if (value >= n) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+/**
+ * Check the integer range: for every n and seed, every draw stays below n.
+ *
+ * Prints PASS or FAIL lines, one per n and seed pair.
+ *
+ * @return int
+ *   0 when every check passed, otherwise the number of failed checks.
+ */
 static int check_below_range(void) {
   int failures = 0;
 
@@ -181,15 +207,7 @@ static int check_below_range(void) {
     }
     for (size_t k = 0; k < below_size_count; k++) {
       uint64_t n = below_sizes[k];
-      int in_range = 1;
-      for (size_t i = 0; i < PRNG_RANGE_DRAW_COUNT; i++) {
-        uint64_t value = prng_next_below(prng, n);
-        if (value >= n) {
-          in_range = 0;
-          break;
-        }
-      }
-      if (in_range) {
+      if (draws_stay_below(prng, n) == 1) {
         printf("PASS: the integers stay in [0, %" PRIu64 ") for seed %" PRIx64 "\n", n, range_seeds[s]);
       } else {
         printf("FAIL: an integer left [0, %" PRIu64 ") for seed %" PRIx64 "\n", n, range_seeds[s]);
@@ -202,13 +220,14 @@ static int check_below_range(void) {
   return failures;
 }
 
-// Check that both values of n = 2 appear over enough draws.
-//
-// Outputs:
-//   One PASS or FAIL line.
-//
-// Return value:
-//   0 when the check passed, otherwise 1.
+/**
+ * Check that both values of n = 2 appear over enough draws.
+ *
+ * Prints one PASS or FAIL line.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
 static int check_below_two_values(void) {
   int failures = 0;
 
@@ -237,13 +256,14 @@ static int check_below_two_values(void) {
   return failures;
 }
 
-// Check determinism: two generators seeded alike give the same integers.
-//
-// Outputs:
-//   One PASS or FAIL line.
-//
-// Return value:
-//   0 when the check passed, otherwise 1.
+/**
+ * Check determinism: two generators seeded alike give the same integers.
+ *
+ * Prints one PASS or FAIL line.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
 static int check_below_determinism(void) {
   int failures = 0;
 
@@ -278,13 +298,14 @@ static int check_below_determinism(void) {
   return failures;
 }
 
-// Check the degenerate cases: n = 0 and n = 1 give 0 and consume no draw.
-//
-// Outputs:
-//   One PASS or FAIL line.
-//
-// Return value:
-//   0 when the check passed, otherwise 1.
+/**
+ * Check the degenerate cases: n = 0 and n = 1 give 0 and consume no draw.
+ *
+ * Prints one PASS or FAIL line.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
 static int check_below_degenerate(void) {
   int failures = 0;
 
@@ -305,14 +326,15 @@ static int check_below_degenerate(void) {
   return failures;
 }
 
-// Check the integer in [0, n): the range for every n and seed, that both
-// values of n = 2 appear, determinism, and the degenerate cases.
-//
-// Outputs:
-//   PASS or FAIL lines, one per check.
-//
-// Return value:
-//   0 when every check passed, otherwise the number of failed checks.
+/**
+ * Check the integer in [0, n): the range for every n and seed, that both
+ * values of n = 2 appear, determinism, and the degenerate cases.
+ *
+ * Prints PASS or FAIL lines, one per check.
+ *
+ * @return int
+ *   0 when every check passed, otherwise the number of failed checks.
+ */
 static int check_below(void) {
   int failures = 0;
   failures += check_below_range();
@@ -322,14 +344,15 @@ static int check_below(void) {
   return failures;
 }
 
-// Check the derived seeds: the state fill agrees with them, the same inputs
-// give the same seed, and different indices give different seeds.
-//
-// Outputs:
-//   PASS or FAIL lines, one per check.
-//
-// Return value:
-//   0 when every check passed, otherwise 1.
+/**
+ * Check the derived seeds: the state fill agrees with them, the same inputs
+ * give the same seed, and different indices give different seeds.
+ *
+ * Prints PASS or FAIL lines, one per check.
+ *
+ * @return int
+ *   0 when every check passed, otherwise 1.
+ */
 static int check_child_seed(void) {
   int failures = 0;
 
@@ -392,15 +415,16 @@ static int check_child_seed(void) {
   return failures;
 }
 
-// Check reseeding: a generator reseeded with a seed must give the same
-// outputs as a fresh prng_create with the same seed, for seeds 0 and 42. A
-// reseed must replace the whole state, even after the generator has drawn.
-//
-// Outputs:
-//   PASS or FAIL lines, one per seed.
-//
-// Return value:
-//   0 when every check passed, otherwise 1.
+/**
+ * Check reseeding: a generator reseeded with a seed must give the same
+ * outputs as a fresh prng_create with the same seed, for seeds 0 and 42. A
+ * reseed must replace the whole state, even after the generator has drawn.
+ *
+ * Prints PASS or FAIL lines, one per seed.
+ *
+ * @return int
+ *   0 when every check passed, otherwise 1.
+ */
 static int check_reseed(void) {
   int failures = 0;
 
@@ -448,14 +472,15 @@ static int check_reseed(void) {
   return failures;
 }
 
-// Check that the same seed gives the same raw stream: two generators seeded
-// alike agree on their first outputs.
-//
-// Outputs:
-//   One PASS or FAIL line.
-//
-// Return value:
-//   0 when the check passed, otherwise 1.
+/**
+ * Check that the same seed gives the same raw stream: two generators seeded
+ * alike agree on their first outputs.
+ *
+ * Prints one PASS or FAIL line.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
 static int check_determinism(void) {
   struct prng *first_prng = prng_create(7);
   struct prng *second_prng = prng_create(7);
@@ -486,14 +511,15 @@ static int check_determinism(void) {
   return 1;
 }
 
-// Check the NULL handling: the value functions give 0, seed and destroy do
-// nothing.
-//
-// Outputs:
-//   One PASS or FAIL line.
-//
-// Return value:
-//   0 when the check passed, otherwise 1.
+/**
+ * Check the NULL handling: the value functions give 0, seed and destroy do
+ * nothing.
+ *
+ * Prints one PASS or FAIL line.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
 static int check_null(void) {
   uint64_t next_value = prng_next(NULL);
   double next_double = prng_next_double(NULL);

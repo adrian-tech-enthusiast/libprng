@@ -14,4 +14,4 @@
  */
 int run_prng_unit_tests(void);
 
-#endif /* PRNG_UNIT_TESTS_H */
+#endif // PRNG_UNIT_TESTS_H
