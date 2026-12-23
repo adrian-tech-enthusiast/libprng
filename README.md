@@ -16,6 +16,8 @@ every machine and with any number of threads. The generator is xoshiro256\*\* (B
   can compute it, so threads share no state.
 - **Uniform draws:** doubles in [0, 1), and integers in [0, n) by rejection, so no value is more
   likely than another.
+- **Samples without repeats:** `prng_sample()` draws several different numbers from a pool, or
+  shuffles all of it.
 - **Seeding again without allocating:** `prng_seed()` refills a generator.
 
 ## Requirements
@@ -49,7 +51,7 @@ to the folder in `PREFIX`.
 
 ## Usage
 
-### Example
+### Example 1: draw numbers
 
 It makes a generator, draws from it, and derives the seed of a second stream:
 
@@ -95,6 +97,37 @@ die roll:      5
 stream 1 seed: 28efe333b266f103
 ```
 
+### Example 2: draw the winners of a raffle
+
+It draws three different tickets out of the numbers 1 to 100:
+
+```c
+#include <prng.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+  // The pool holds what the sample is drawn from.
+  size_t tickets[100];
+  for (size_t i = 0; i < 100; i++) {
+    tickets[i] = i + 1;
+  }
+
+  struct prng *prng = prng_create(42);
+  int status = prng_sample(prng, tickets, 100, 3);
+  prng_destroy(prng);
+  if (status != 0) {
+    return EXIT_FAILURE;
+  }
+
+  // The sample is at the beginning, in the order in which it was drawn.
+  printf("The winners are %zu, %zu and %zu.\n", tickets[0], tickets[1], tickets[2]);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints `The winners are 43, 20 and 22.`
+
 ### Compiling
 
 Save an example as `my_program.c`, and link it with the library:
@@ -115,6 +148,7 @@ Each function is described in [`include/prng.h`](include/prng.h).
 | `uint64_t prng_next(struct prng *prng)` | The next raw 64-bit output; 0 for a NULL generator. |
 | `double prng_next_double(struct prng *prng)` | The next double in [0, 1), `(next >> 11) * 0x1.0p-53`; 0 for a NULL generator. |
 | `uint64_t prng_next_below(struct prng *prng, uint64_t n)` | A uniform integer in [0, n) by rejection; 0 for a NULL generator or `n <= 1`, without consuming a draw. |
+| `int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size)` | Moves `sample_size` different entries of the pool, drawn at random, to its beginning; 1 for a NULL argument or a sample larger than the pool. |
 | `uint64_t prng_child_seed(uint64_t seed, uint64_t index)` | SplitMix64's output number `index` from `seed`, `mix(seed + (index + 1) * 0x9E3779B97F4A7C15)`: the seed of parallel stream `index`. |
 
 The generator's state is public: `struct prng` holds `uint64_t state[PRNG_STATE_WORDS]`

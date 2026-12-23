@@ -18,6 +18,7 @@
 #ifndef PRNG_H
 #define PRNG_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /**
@@ -120,6 +121,33 @@ double prng_next_double(struct prng *prng);
  *   A uniform integer in [0, n); 0 for a NULL generator or n <= 1.
  */
 uint64_t prng_next_below(struct prng *prng, uint64_t n);
+
+/**
+ * Draw several different entries from a pool, by a partial Fisher-Yates shuffle.
+ *
+ * Afterwards the first sample_size entries of the pool are the sample, in the
+ * order in which they were drawn, and the rest of the pool is behind them. Every
+ * ordered sample is equally likely. A sample as large as the pool is a full
+ * shuffle.
+ *
+ * For each i from 0, the entry i changes places with the entry
+ * i + prng_next_below(prng, pool_size - i). So a sample uses exactly sample_size
+ * calls of prng_next_below(), and the same seed always gives the same sample.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param size_t *pool
+ *   The entries to draw from. The caller fills it, with any numbers.
+ * @param size_t pool_size
+ *   The number of entries in the pool.
+ * @param size_t sample_size
+ *   The number of entries to draw, at most pool_size.
+ *
+ * @return int
+ *   0 on success; 1 for a NULL generator or pool, or a sample larger than the
+ *   pool. Nothing changes then.
+ */
+int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size);
 
 /**
  * A stream's seed: SplitMix64's output step.

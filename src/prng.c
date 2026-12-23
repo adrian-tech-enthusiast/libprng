@@ -176,6 +176,23 @@ uint64_t prng_next_below(struct prng *prng, uint64_t n) {
 }
 
 /** {@inheritdoc} */
+int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size) {
+  if (prng == NULL || pool == NULL || sample_size > pool_size) {
+    return 1;
+  }
+
+  // Each step takes one of the entries that aren't drawn yet, itself included,
+  // and swaps it to the end of the sample.
+  for (size_t i = 0; i < sample_size; i++) {
+    size_t offset = (size_t)prng_next_below(prng, pool_size - i);
+    size_t chosen = pool[i + offset];
+    pool[i + offset] = pool[i];
+    pool[i] = chosen;
+  }
+  return 0;
+}
+
+/** {@inheritdoc} */
 uint64_t prng_child_seed(uint64_t seed, uint64_t index) {
   // SplitMix64's output number index from seed, counting from 0: the seed
   // plus (index + 1) steps of the golden-ratio constant, then the mix. Any
