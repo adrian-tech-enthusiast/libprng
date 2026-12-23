@@ -1,5 +1,9 @@
 # libprng
 
+| **Language** | **Coverage** |
+|---|---|
+| ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libprng/actions/workflows/unit-tests.yml) |
+
 A C library for pseudo-random numbers that can be repeated: the same seed gives the same numbers on
 every machine and with any number of threads. The generator is xoshiro256\*\* (Blackman and Vigna,
 2018), seeded with SplitMix64 (Vigna, 2015).
