@@ -462,8 +462,10 @@ static int check_reseed(void) {
       prng_destroy(reused_prng);
       continue;
     }
-    prng_next(reused_prng);
-    prng_next(reused_prng);
+
+    // Only the change of the state counts here, not the two numbers.
+    (void)prng_next(reused_prng);
+    (void)prng_next(reused_prng);
     prng_seed(reused_prng, seed);
 
     // The two must agree on the next many outputs.
