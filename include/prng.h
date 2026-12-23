@@ -49,7 +49,8 @@ struct prng {
  *   The seed; any value works.
  *
  * @return struct prng*
- *   The pointer to the new generator; otherwise NULL.
+ *   The new generator, which prng_destroy() frees. NULL when the memory is
+ *   missing.
  */
 struct prng *prng_create(uint64_t seed);
 

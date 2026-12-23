@@ -9,7 +9,7 @@
  */
 
 #include <stdint.h>
-#include <stdlib.h>
+#include <allocator.h>
 #include "../include/prng.h"
 
 /**
@@ -67,7 +67,7 @@ static uint64_t splitmix64_mix(uint64_t state) {
 /** {@inheritdoc} */
 struct prng *prng_create(uint64_t seed) {
   // Allocate the generator's storage.
-  struct prng *prng = malloc(sizeof *prng);
+  struct prng *prng = allocator_allocate(1, sizeof(*prng));
   if (prng == NULL) {
     return NULL;
   }
@@ -80,13 +80,8 @@ struct prng *prng_create(uint64_t seed) {
 
 /** {@inheritdoc} */
 void prng_destroy(struct prng *prng) {
-  // NULL-safe: there is nothing to free.
-  if (prng == NULL) {
-    return;
-  }
-
-  // The generator owns no children: freeing it is enough.
-  free(prng);
+  // The generator owns no children, and freeing NULL does nothing.
+  allocator_free(prng);
 }
 
 /** {@inheritdoc} */
