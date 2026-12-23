@@ -96,7 +96,7 @@ static const size_t reseed_seed_count = sizeof(reseed_seeds) / sizeof(reseed_see
  *   What the case is, for the pass or fail line.
  *
  * @return int
- *   0 when the case passed, otherwise 1.
+ *   The number of checks that failed.
  */
 static int check_known_answers(uint64_t seed, const uint64_t expected[PRNG_KNOWN_ANSWER_COUNT], const char *case_name) {
   // Create the generator the known answers are for.
@@ -129,7 +129,7 @@ static int check_known_answers(uint64_t seed, const uint64_t expected[PRNG_KNOWN
  * Prints PASS or FAIL lines, one per check.
  *
  * @return int
- *   0 when every check passed, otherwise 1.
+ *   The number of checks that failed.
  */
 static int check_double(void) {
   int failures = 0;
@@ -345,6 +345,49 @@ static int check_below_degenerate(void) {
 }
 
 /**
+ * Check the rejection with the range that throws away the most: 2^63 + 1 values.
+ * The outputs below 2^64 mod (2^63 + 1), which is 2^63 - 1, must not be taken,
+ * and that is almost every second one.
+ *
+ * Prints one PASS or FAIL line.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_below_rejection(void) {
+  const uint64_t range_size = (UINT64_C(1) << 63) + 1;
+  const uint64_t threshold = (UINT64_C(1) << 63) - 1;
+  struct prng *prng = prng_create(42);
+  struct prng *twin = prng_create(42);
+  if (prng == NULL || twin == NULL) {
+    printf("FAIL: the rejection (prng_create returned NULL)\n");
+    prng_destroy(prng);
+    prng_destroy(twin);
+    return 1;
+  }
+  // The twin gives the same outputs, and the test itself throws them away.
+  int rejected_count = 0;
+  int wrong_count = 0;
+  for (size_t i = 0; i < PRNG_RANGE_DRAW_COUNT; i++) {
+    uint64_t output = prng_next(twin);
+    while (output < threshold) {
+      rejected_count++;
+      output = prng_next(twin);
+    }
+    const uint64_t drawn = prng_next_below(prng, range_size);
+    wrong_count += (drawn != output % range_size);
+  }
+  prng_destroy(prng);
+  prng_destroy(twin);
+  if (wrong_count != 0 || rejected_count == 0) {
+    printf("FAIL: the rejection (%d wrong draws, %d outputs thrown away)\n", wrong_count, rejected_count);
+    return 1;
+  }
+  printf("PASS: the rejection, with %d outputs thrown away\n", rejected_count);
+  return 0;
+}
+
+/**
  * Check the integer in [0, n): the range for every n and seed, that both
  * values of n = 2 appear, determinism, and the degenerate cases.
  *
@@ -357,6 +400,7 @@ static int check_below(void) {
   int failures = 0;
   failures += check_below_range();
   failures += check_below_two_values();
+  failures += check_below_rejection();
   failures += check_below_determinism();
   failures += check_below_degenerate();
   return failures;
@@ -369,7 +413,7 @@ static int check_below(void) {
  * Prints PASS or FAIL lines, one per check.
  *
  * @return int
- *   0 when every check passed, otherwise 1.
+ *   The number of checks that failed.
  */
 static int check_child_seed(void) {
   int failures = 0;
@@ -441,7 +485,7 @@ static int check_child_seed(void) {
  * Prints PASS or FAIL lines, one per seed.
  *
  * @return int
- *   0 when every check passed, otherwise 1.
+ *   The number of checks that failed.
  */
 static int check_reseed(void) {
   int failures = 0;

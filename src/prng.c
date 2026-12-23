@@ -8,9 +8,17 @@
  * numbers.
  */
 
+#include <float.h>
 #include <stdint.h>
-#include <stdlib.h>
+#include <allocator.h>
 #include "../include/prng.h"
+
+/**
+ * What the library assumes about the machine. A compiler that has it otherwise
+ * stops here with the message.
+ */
+_Static_assert(FLT_RADIX == 2 && DBL_MANT_DIG >= 53, "libprng needs a double of at least 53 bits: prng_next_double() puts 53 bits of an output into one");
+_Static_assert(SIZE_MAX <= UINT64_MAX, "libprng needs a size_t of at most 64 bits: prng_sample() counts its pool in an uint64_t");
 
 /**
  * SplitMix64's additive constant: the odd golden-ratio constant of the
@@ -67,7 +75,7 @@ static uint64_t splitmix64_mix(uint64_t state) {
 /** {@inheritdoc} */
 struct prng *prng_create(uint64_t seed) {
   // Allocate the generator's storage.
-  struct prng *prng = malloc(sizeof *prng);
+  struct prng *prng = allocator_allocate(1, sizeof(*prng));
   if (prng == NULL) {
     return NULL;
   }
@@ -80,13 +88,8 @@ struct prng *prng_create(uint64_t seed) {
 
 /** {@inheritdoc} */
 void prng_destroy(struct prng *prng) {
-  // NULL-safe: there is nothing to free.
-  if (prng == NULL) {
-    return;
-  }
-
-  // The generator owns no children: freeing it is enough.
-  free(prng);
+  // The generator owns no children, and freeing NULL does nothing.
+  allocator_free(prng);
 }
 
 /** {@inheritdoc} */
@@ -165,6 +168,9 @@ uint64_t prng_next_below(struct prng *prng, uint64_t n) {
 
   // Draw until the value is in the unbiased range [threshold, 2^64), which
   // holds a multiple of n values, so every residue appears equally often.
+  // The threshold is less than half of 2^64, so more than half of all outputs
+  // are taken, and on average the loop ends after fewer than two rounds. Only a
+  // state of four zeros would never leave it, and no seed gives that one.
   uint64_t draw;
   do {
     draw = prng_next(prng);

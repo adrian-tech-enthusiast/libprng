@@ -1,4 +1,0 @@
-# The lines and branches that no test runs; c-library-ci's README explains the check.
-# <file> | <function> | <the line's text> | <the reason>
-src/prng.c | prng_create | if (prng == NULL) { | only when an allocation fails: #24
-src/prng.c | prng_create | return NULL; | only when an allocation fails: #24
