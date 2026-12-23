@@ -2,17 +2,25 @@
  * @file prng.h
  * @brief The library's random numbers: xoshiro256** with SplitMix64 seeding.
  *
- * xoshiro256** (Blackman and Vigna, 2018), as the authors' reference code
- * has it: its output step reads s[1], not s[0]. The state is filled with the
- * first four outputs of SplitMix64 (Vigna, 2015) started from the seed, as
- * the reference code's seeding advice suggests. prng_child_seed derives the
- * seeds of parallel streams from one seed, so streams need no shared state.
+ * xoshiro256** (Blackman and Vigna), as figure 4 of the paper and the authors'
+ * reference code have it: its output step reads s[1], not s[0]. The state is
+ * filled with the first four outputs of SplitMix64 (Vigna) started from the seed,
+ * as section 5.3 of the paper suggests. prng_child_seed derives the seeds of
+ * parallel streams from one seed, so streams need no shared state.
  *
- * @see http://xoshiro.di.unimi.it/xoshiro256starstar.c
+ * @see https://doi.org/10.1145/3460772
+ *   David Blackman and Sebastiano Vigna, "Scrambled Linear Pseudorandom Number
+ *   Generators", 2021. Also at https://arxiv.org/abs/1805.01407
+ * @see https://prng.di.unimi.it/xoshiro256starstar.c
  *   The xoshiro256** reference code, David Blackman and Sebastiano Vigna,
  *   2018.
- * @see http://xoshiro.di.unimi.it/splitmix64.c
+ * @see https://prng.di.unimi.it/splitmix.c
  *   The SplitMix64 reference code, Sebastiano Vigna, 2015.
+ * @see https://doi.org/10.1145/3230636
+ *   Daniel Lemire, "Fast Random Integer Generation in an Interval", 2019. Also at
+ *   https://arxiv.org/abs/1805.10941
+ * @see https://doi.org/10.1145/364520.364540
+ *   Richard Durstenfeld, "Algorithm 235: Random permutation", 1964.
  */
 
 #ifndef PRNG_H
@@ -80,7 +88,8 @@ void prng_seed(struct prng *prng, uint64_t seed);
 /**
  * The generator's next output: one step of xoshiro256**.
  *
- * The step is the authors' reference code's; the output reads s[1], not s[0].
+ * The step is the authors' reference code's, and figure 4 of their paper has it
+ * too; the output reads s[1], not s[0].
  *
  * @param struct prng *prng
  *   The generator; NULL gives 0.
@@ -94,7 +103,8 @@ uint64_t prng_next(struct prng *prng);
  * The generator's next double in [0, 1).
  *
  * Formula: (next >> 11) * 0x1.0p-53, the top 53 bits of the output scaled by
- * 2^-53. The shift leaves 53 bits, so the conversion to double is exact.
+ * 2^-53. The shift leaves 53 bits, so the conversion to double is exact. The
+ * formula is Vigna's, from https://prng.di.unimi.it/
  *
  * @param struct prng *prng
  *   The generator; NULL gives 0.
@@ -109,7 +119,8 @@ double prng_next_double(struct prng *prng);
  *
  * A modulo of the raw output would be biased, because 2^64 is not a multiple
  * of n, so draws below a threshold are rejected first: the accepted range
- * holds a multiple of n values, so every residue appears equally often. An
+ * holds a multiple of n values, so every residue appears equally often. It is
+ * algorithm 3 in section 3.1 of Lemire's paper, the one of OpenBSD. An
  * empty range (n == 0) or a one-value range (n == 1) gives 0 without
  * consuming a draw.
  *
@@ -124,7 +135,8 @@ double prng_next_double(struct prng *prng);
 uint64_t prng_next_below(struct prng *prng, uint64_t n);
 
 /**
- * Draw several different entries from a pool, by a partial Fisher-Yates shuffle.
+ * Draw several different entries from a pool, by a partial Fisher-Yates shuffle:
+ * Durstenfeld's algorithm 235, but from the first entry on.
  *
  * Afterwards the first sample_size entries of the pool are the sample, in the
  * order in which they were drawn, and the rest of the pool is behind them. Every

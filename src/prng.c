@@ -2,10 +2,10 @@
  * @file prng.c
  * @brief The library's random numbers: xoshiro256** with SplitMix64 seeding.
  *
- * The generator, its seeding and the derived seeds follow the authors'
- * reference code (Blackman and Vigna, 2018; Vigna, 2015). The output reads
- * s[1], not s[0]: a version written from memory with s[0] gives other
- * numbers.
+ * The generator follows figure 4 of Blackman and Vigna's paper, with the constants
+ * of its tables 2 and 3, and the seeding and the derived seeds follow Vigna's code
+ * of SplitMix64; prng.h names both. The output reads s[1], not s[0]: a version
+ * written from memory with s[0] gives other numbers.
  */
 
 #include <float.h>
@@ -114,14 +114,16 @@ uint64_t prng_next(struct prng *prng) {
     return 0;
   }
 
-  // The output, one step of xoshiro256** (the authors' reference code):
-  // result = rotl(s[1] * 5, 7) * 9. The output reads s[1], not s[0].
+  // The output, one step of xoshiro256** (figure 4 of the paper, with S = 5, R = 7
+  // and T = 9 from its table 3): result = rotl(s[1] * 5, 7) * 9. The output reads
+  // s[1], not s[0].
   uint64_t scrambled = prng->state[1] * UINT64_C(5);
   uint64_t rotated = rotate_left(scrambled, 7);
   uint64_t result = rotated * UINT64_C(9);
 
-  // The state update, in the reference code's order. The save keeps
-  // s[1] << 17 from before the update, since the update overwrites s[1].
+  // The state update, in the order of figure 4, with A = 17 and B = 45 from table 2.
+  // The save keeps s[1] << 17 from before the update, since the update overwrites
+  // s[1].
   uint64_t saved_shifted_s1 = prng->state[1] << 17;
   prng->state[2] ^= prng->state[0];
   prng->state[3] ^= prng->state[1];
@@ -159,10 +161,10 @@ uint64_t prng_next_below(struct prng *prng, uint64_t n) {
     return 0;
   }
 
-  // The rejection: 2^64 is not a multiple of n, so the lowest 2^64 mod n
-  // values are rejected and the rest are taken modulo n. The threshold is
-  // 2^64 mod n, computed without forming 2^64, because
-  // (2^64 - n) mod n == 2^64 mod n.
+  // The rejection (algorithm 3 in section 3.1 of Lemire's paper): 2^64 is not a
+  // multiple of n, so the lowest 2^64 mod n values are rejected and the rest are
+  // taken modulo n. The threshold is 2^64 mod n, computed without forming 2^64,
+  // because (2^64 - n) mod n == 2^64 mod n.
   uint64_t wrapped = UINT64_MAX - n + UINT64_C(1);   // 2^64 - n.
   uint64_t threshold = wrapped % n;                  // 2^64 mod n.
 
