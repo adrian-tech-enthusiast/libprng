@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <test.h>
 #include "../include/prng.h"
 #include "sample_unit_tests.h"
 
@@ -106,23 +107,6 @@ static void fill_pool(size_t *pool, size_t pool_size) {
 }
 
 /**
- * Print the result of one check.
- *
- * @param int is_right
- *   1 when the check passed, otherwise 0.
- * @param const char *name
- *   What the check is.
- *
- * @return int
- *   0 when the check passed, otherwise 1.
- */
-static int report(int is_right, const char *name) {
-  const char *result = (is_right == 1) ? "PASS" : "FAIL";
-  printf("%s: prng_sample, %s\n", result, name);
-  return (is_right == 1) ? 0 : 1;
-}
-
-/**
  * Check one known sample, and the generator's next output after it.
  *
  * @param const struct known_sample *known
@@ -134,7 +118,7 @@ static int report(int is_right, const char *name) {
 static int check_known_sample(const struct known_sample *known) {
   struct prng *prng = prng_create(known->seed);
   if (prng == NULL) {
-    return report(0, "a generator could not be created");
+    return unit_test_report("prng_sample()", 0, "a generator could not be created");
   }
   size_t pool[LARGEST_POOL];
   fill_pool(pool, known->pool_size);
@@ -147,7 +131,7 @@ static int check_known_sample(const struct known_sample *known) {
       is_right = 0;
     }
   }
-  return report(is_right, known->name);
+  return unit_test_report("prng_sample()", is_right, known->name);
 }
 
 /**
@@ -160,7 +144,7 @@ static int check_known_sample(const struct known_sample *known) {
 static int check_pool_stays_whole(void) {
   struct prng *prng = prng_create(1);
   if (prng == NULL) {
-    return report(0, "a generator could not be created");
+    return unit_test_report("prng_sample()", 0, "a generator could not be created");
   }
   const size_t pool_size = 50;
   int is_right = 1;
@@ -181,7 +165,7 @@ static int check_pool_stays_whole(void) {
     }
   }
   prng_destroy(prng);
-  return report(is_right, "the pool holds each number once after samples of 0 to 50");
+  return unit_test_report("prng_sample()", is_right, "the pool holds each number once after samples of 0 to 50");
 }
 
 /**
@@ -197,7 +181,7 @@ static int check_pool_stays_whole(void) {
 static int check_pairs_are_equally_likely(void) {
   struct prng *prng = prng_create(2);
   if (prng == NULL) {
-    return report(0, "a generator could not be created");
+    return unit_test_report("prng_sample()", 0, "a generator could not be created");
   }
   long counts[PAIR_POOL_SIZE][PAIR_POOL_SIZE] = {{0}};
   int is_right = 1;
@@ -225,7 +209,7 @@ static int check_pairs_are_equally_likely(void) {
       }
     }
   }
-  return report(is_right, "each of the 20 ordered pairs is equally likely");
+  return unit_test_report("prng_sample()", is_right, "each of the 20 ordered pairs is equally likely");
 }
 
 /**
@@ -262,7 +246,7 @@ static int check_refused(int has_generator, int has_pool, size_t sample_size, co
       is_right = 0;
     }
   }
-  return report(is_right, name);
+  return unit_test_report("prng_sample()", is_right, name);
 }
 
 /** {@inheritdoc} */
