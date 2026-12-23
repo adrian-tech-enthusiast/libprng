@@ -5,8 +5,9 @@
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libprng/actions/workflows/unit-tests.yml) |
 
 A C library for pseudo-random numbers that can be repeated: the same seed gives the same numbers on
-every machine and with any number of threads. The generator is xoshiro256\*\* (Blackman and Vigna,
-2018), seeded with SplitMix64 (Vigna, 2015).
+every machine and with any number of threads. The generator is xoshiro256\*\* from the paper
+[Scrambled Linear Pseudorandom Number Generators](https://doi.org/10.1145/3460772) by Blackman and
+Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
 
 ## Features
 
@@ -19,6 +20,26 @@ every machine and with any number of threads. The generator is xoshiro256\*\* (B
 - **Samples without repeats:** `prng_sample()` draws several different numbers from a pool, or
   shuffles all of it.
 - **Seeding again without allocating:** `prng_seed()` refills a generator.
+
+## Standards and papers
+
+| Source | What the library takes from it | Where |
+|---|---|---|
+| David Blackman and Sebastiano Vigna, [Scrambled Linear Pseudorandom Number Generators](https://doi.org/10.1145/3460772) (ACM Transactions on Mathematical Software, 2021; also on [arXiv](https://arxiv.org/abs/1805.01407)), figure 4 and tables 2 and 3, and [their code](https://prng.di.unimi.it/xoshiro256starstar.c) (2018) | the generator xoshiro256\*\* and its constants | `prng_next()` |
+| the same paper, section 5.3 | a seed of 64 bits fills the state through SplitMix | `prng_create()`, `prng_seed()` |
+| Sebastiano Vigna, [SplitMix64](https://prng.di.unimi.it/splitmix.c), his code (2015) | each output of it, and its constants | `prng_child_seed()` |
+| Sebastiano Vigna, [A PRNG shootout](https://prng.di.unimi.it/), "Generating uniform doubles in the unit interval" | the upper 53 bits of an output become a `double` | `prng_next_double()` |
+| Daniel Lemire, [Fast Random Integer Generation in an Interval](https://doi.org/10.1145/3230636) (ACM Transactions on Modeling and Computer Simulation, 2019; also on [arXiv](https://arxiv.org/abs/1805.10941)), section 3.1 | algorithm 3, the one of OpenBSD: it rejects the lowest outputs, so every number is equally likely | `prng_next_below()` |
+| Richard Durstenfeld, [Algorithm 235: Random permutation](https://doi.org/10.1145/364520.364540) (Communications of the ACM, 1964) | the shuffle in place, by exchanges | `prng_sample()` |
+
+What is different:
+
+- `prng_next_below()` isn't the fast method of Lemire's title, which is his algorithm 5: that one gives
+  other numbers from the same outputs.
+- Durstenfeld's shuffle starts at the last entry. `prng_sample()` starts at the first one, and stops
+  when the sample is full.
+- The functions `jump()` and `long_jump()` of the authors' code aren't here. Parallel streams get
+  their seeds from `prng_child_seed()`.
 
 ## Requirements
 
@@ -163,12 +184,6 @@ The known answers: for seed 0, the first five raw outputs are `99ec5f36cb75f2b4`
 `bf6e1f784956452a`, `1a5f849d4933e6e0`, `6aa594f1262d2d2c` and `bba5ad4a1f842e59`; for seed 42, they
 are `15780b2e0c2ec716`, `6104d9866d113a7e`, `ae17533239e499a1`, `ecb8ad4703b360a1` and
 `fde6dc7fe2ec5e64`.
-
-## References
-
-- David Blackman and Sebastiano Vigna, "xoshiro256\*\*" (2018). Reference code:
-  <http://xoshiro.di.unimi.it/xoshiro256starstar.c>
-- Sebastiano Vigna, "SplitMix64" (2015). Reference code: <http://xoshiro.di.unimi.it/splitmix64.c>
 
 ## Contributing
 
