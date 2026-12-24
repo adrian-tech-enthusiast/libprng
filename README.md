@@ -59,12 +59,12 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libprng/releases). These commands install
-version 2.1.0:
+version 2.2.0:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v2.1.0
+   VERSION=v2.2.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libprng/releases/download/$VERSION/libprng.so -o /usr/local/lib/libprng.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libprng/$VERSION/include/prng.h -o /usr/local/include/prng.h
    ```
