@@ -11,6 +11,7 @@
 #include <float.h>
 #include <math.h>
 #include <stdint.h>
+#include <string.h>
 #include <allocator.h>
 #include "../include/prng.h"
 
@@ -19,7 +20,7 @@
  * stops here with the message.
  */
 _Static_assert(FLT_RADIX == 2 && DBL_MANT_DIG >= 53, "libprng needs a double of at least 53 bits: prng_next_double() puts 53 bits of an output into one");
-_Static_assert(SIZE_MAX <= UINT64_MAX, "libprng needs a size_t of at most 64 bits: prng_sample() counts its pool in an uint64_t");
+_Static_assert(SIZE_MAX <= UINT64_MAX, "libprng needs a size_t of at most 64 bits: prng_sample() and prng_shuffle() count in an uint64_t");
 
 /**
  * SplitMix64's additive constant: the odd golden-ratio constant of the
@@ -303,6 +304,64 @@ int prng_sample_weighted(struct prng *prng, const double *weights, size_t *pool,
   for (size_t i = 0; i < sample_size; i++) {
     size_t offset = draw_by_weight(prng, weights, pool + i, pool_size - i);
     exchange_entries(pool, i, i + offset);
+  }
+  return 0;
+}
+
+/**
+ * The size, in bytes, of one block when two entries change places in a
+ * shuffle: a power of two, half a 64-byte cache line, and small enough
+ * for a stack buffer.
+ */
+#define SHUFFLE_BLOCK_SIZE 32
+
+/**
+ * Exchange two entries of an array of any type.
+ *
+ * The entries change places in blocks of SHUFFLE_BLOCK_SIZE bytes, with
+ * the remaining bytes in one final smaller block, through a stack buffer.
+ * Copying through memcpy() keeps entries at any alignment safe.
+ *
+ * @param void *items
+ *   The array.
+ * @param size_t first
+ *   The position of one entry.
+ * @param size_t second
+ *   The position of the other one; may be the same.
+ * @param size_t item_size
+ *   The size of one entry, in bytes.
+ */
+static void exchange_items(void *items, size_t first, size_t second, size_t item_size) {
+  unsigned char *bytes = (unsigned char *)items;
+  unsigned char *first_entry = bytes + first * item_size;
+  unsigned char *second_entry = bytes + second * item_size;
+  unsigned char held[SHUFFLE_BLOCK_SIZE];
+  size_t offset = 0;
+  // Each block goes from the first entry into the stack buffer, then from
+  // the second entry into the first one, then from the buffer into the
+  // second one. The block is never 0 bytes, so the offset always grows.
+  while (offset < item_size) {
+    size_t remaining = item_size - offset;
+    size_t chunk_size = (remaining < SHUFFLE_BLOCK_SIZE) ? remaining : SHUFFLE_BLOCK_SIZE;
+    memcpy(held, first_entry + offset, chunk_size);
+    memcpy(first_entry + offset, second_entry + offset, chunk_size);
+    memcpy(second_entry + offset, held, chunk_size);
+    offset += chunk_size;
+  }
+}
+
+/** {@inheritdoc} */
+int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size) {
+  if (prng == NULL || items == NULL || item_size == 0) {
+    return 1;
+  }
+
+  // From the last entry down to the second: one of the first i entries is
+  // picked, and it changes places with entry i - 1. The last pick is from
+  // 2 entries, so a count of 0 or 1 makes no call at all.
+  for (size_t i = count; i > 1; i--) {
+    size_t pick = (size_t)prng_next_below(prng, (uint64_t)i);
+    exchange_items(items, pick, i - 1, item_size);
   }
   return 0;
 }
