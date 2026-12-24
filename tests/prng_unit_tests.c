@@ -10,6 +10,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <test.h>
 #include "../include/prng.h"
 #include "prng_unit_tests.h"
 
@@ -22,6 +23,11 @@
  * The number of draws per range check: enough to exercise the rejection.
  */
 #define PRNG_RANGE_DRAW_COUNT 2000
+
+/**
+ * Room for the name of a check: its text, and two numbers of up to 20 digits.
+ */
+#define REPORT_NAME_SIZE 160
 
 /**
  * The number of indices the distinctness check uses.
@@ -85,15 +91,14 @@ static const size_t reseed_seed_count = sizeof(reseed_seeds) / sizeof(reseed_see
  * Check one seed's known answers: the first five outputs of a generator
  * seeded with it must match the known answers exactly.
  *
- * Prints one line per output: PASS or FAIL, with the case name and, on a
- * mismatch, the expected and got values.
+ * Prints one line per output, with the one that is expected and the one that came.
  *
  * @param uint64_t seed
  *   The seed the known answers are for.
  * @param const uint64_t expected[PRNG_KNOWN_ANSWER_COUNT]
  *   The five outputs, in order.
  * @param const char *case_name
- *   What the case is, for the pass or fail line.
+ *   What the case is, for the name of each check.
  *
  * @return int
  *   The number of checks that failed.
@@ -102,20 +107,16 @@ static int check_known_answers(uint64_t seed, const uint64_t expected[PRNG_KNOWN
   // Create the generator the known answers are for.
   struct prng *prng = prng_create(seed);
   if (prng == NULL) {
-    printf("FAIL: %s (prng_create returned NULL)\n", case_name);
-    return 1;
+    return unit_test_report("prng_create()", 0, case_name);
   }
 
   // Compare the first five outputs with the known answers.
   int failures = 0;
   for (size_t i = 0; i < PRNG_KNOWN_ANSWER_COUNT; i++) {
     uint64_t got = prng_next(prng);
-    if (got == expected[i]) {
-      printf("PASS: %s, output %zu\n", case_name, i);
-    } else {
-      printf("FAIL: %s, output %zu (expected %" PRIx64 ", got %" PRIx64 ")\n", case_name, i, expected[i], got);
-      failures++;
-    }
+    char name[REPORT_NAME_SIZE];
+    snprintf(name, sizeof(name), "%s, output %zu is %" PRIx64 " (%" PRIx64 ")", case_name, i, expected[i], got);
+    failures += unit_test_report("prng_next()", got == expected[i], name);
   }
 
   prng_destroy(prng);
@@ -126,7 +127,7 @@ static int check_known_answers(uint64_t seed, const uint64_t expected[PRNG_KNOWN
  * Check the double: the formula on the seed-0 known answer, and the range
  * [0, 1) over many draws for several seeds.
  *
- * Prints PASS or FAIL lines, one per check.
+ * Prints one line per check.
  *
  * @return int
  *   The number of checks that failed.
@@ -143,24 +144,17 @@ static int check_double(void) {
   // The first double of a seed-0 generator must match it exactly.
   struct prng *prng = prng_create(0);
   if (prng == NULL) {
-    printf("FAIL: the double formula (prng_create returned NULL)\n");
-    return 1;
+    return unit_test_report("prng_create()", 0, "there is no generator for the double formula");
   }
   double first_double = prng_next_double(prng);
   prng_destroy(prng);
-  if (first_double == expected_first) {
-    printf("PASS: the first double matches the formula on the known answer\n");
-  } else {
-    printf("FAIL: the first double (expected %.20g, got %.20g)\n", expected_first, first_double);
-    failures++;
-  }
+  failures += unit_test_value("prng_next_double(): the first double is the formula on the known answer", first_double, expected_first, 0.0);
 
   // The range over many draws, for several seeds.
   for (size_t s = 0; s < range_seed_count; s++) {
     struct prng *range_prng = prng_create(range_seeds[s]);
     if (range_prng == NULL) {
-      printf("FAIL: the double range (prng_create returned NULL)\n");
-      failures++;
+      failures += unit_test_report("prng_create()", 0, "there is no generator for the double range");
       continue;
     }
     int in_range = 1;
@@ -172,12 +166,9 @@ static int check_double(void) {
       }
     }
     prng_destroy(range_prng);
-    if (in_range) {
-      printf("PASS: the doubles stay in [0, 1) for seed %" PRIx64 "\n", range_seeds[s]);
-    } else {
-      printf("FAIL: a double left [0, 1) for seed %" PRIx64 "\n", range_seeds[s]);
-      failures++;
-    }
+    char name[REPORT_NAME_SIZE];
+    snprintf(name, sizeof(name), "the doubles stay in [0, 1) for seed %" PRIx64, range_seeds[s]);
+    failures += unit_test_report("prng_next_double()", in_range, name);
   }
 
   return failures;
@@ -207,7 +198,7 @@ static int draws_stay_below(struct prng *prng, uint64_t n) {
 /**
  * Check the integer range: for every n and seed, every draw stays below n.
  *
- * Prints PASS or FAIL lines, one per n and seed pair.
+ * Prints one line per n and seed pair.
  *
  * @return int
  *   0 when every check passed, otherwise the number of failed checks.
@@ -219,18 +210,15 @@ static int check_below_range(void) {
   for (size_t s = 0; s < range_seed_count; s++) {
     struct prng *prng = prng_create(range_seeds[s]);
     if (prng == NULL) {
-      printf("FAIL: the integer range (prng_create returned NULL)\n");
-      failures++;
+      failures += unit_test_report("prng_create()", 0, "there is no generator for the integer range");
       continue;
     }
     for (size_t k = 0; k < below_size_count; k++) {
       uint64_t n = below_sizes[k];
-      if (draws_stay_below(prng, n) == 1) {
-        printf("PASS: the integers stay in [0, %" PRIu64 ") for seed %" PRIx64 "\n", n, range_seeds[s]);
-      } else {
-        printf("FAIL: an integer left [0, %" PRIu64 ") for seed %" PRIx64 "\n", n, range_seeds[s]);
-        failures++;
-      }
+      const int stay_below = draws_stay_below(prng, n);
+      char name[REPORT_NAME_SIZE];
+      snprintf(name, sizeof(name), "the integers stay in [0, %" PRIu64 ") for seed %" PRIx64, n, range_seeds[s]);
+      failures += unit_test_report("prng_next_below()", stay_below == 1, name);
     }
     prng_destroy(prng);
   }
@@ -241,14 +229,12 @@ static int check_below_range(void) {
 /**
  * Check that both values of n = 2 appear over enough draws.
  *
- * Prints one PASS or FAIL line.
+ * Prints one line.
  *
  * @return int
  *   0 when the check passed, otherwise 1.
  */
 static int check_below_two_values(void) {
-  int failures = 0;
-
   // Both values of n = 2 appear over enough draws (a stuck generator would
   // give only one).
   struct prng *two_prng = prng_create(0);
@@ -264,20 +250,13 @@ static int check_below_two_values(void) {
     }
   }
   prng_destroy(two_prng);
-  if ((saw_zero != 0) && (saw_one != 0)) {
-    printf("PASS: both values of n = 2 appear\n");
-  } else {
-    printf("FAIL: n = 2 gave only one value\n");
-    failures++;
-  }
-
-  return failures;
+  return unit_test_report("prng_next_below()", (saw_zero != 0) && (saw_one != 0), "both values of n = 2 appear");
 }
 
 /**
  * Check determinism: two generators seeded alike give the same integers.
  *
- * Prints one PASS or FAIL line.
+ * Prints one line.
  *
  * @return int
  *   0 when the check passed, otherwise 1.
@@ -289,8 +268,7 @@ static int check_below_determinism(void) {
   struct prng *first_prng = prng_create(42);
   struct prng *second_prng = prng_create(42);
   if ((first_prng == NULL) || (second_prng == NULL)) {
-    printf("FAIL: the integer determinism (prng_create returned NULL)\n");
-    failures++;
+    failures += unit_test_report("prng_create()", 0, "a generator for the integer determinism is missing");
     prng_destroy(first_prng);
     prng_destroy(second_prng);
   } else {
@@ -305,12 +283,7 @@ static int check_below_determinism(void) {
     }
     prng_destroy(first_prng);
     prng_destroy(second_prng);
-    if (same != 0) {
-      printf("PASS: the same seed gives the same integers\n");
-    } else {
-      printf("FAIL: the same seed gave different integers\n");
-      failures++;
-    }
+    failures += unit_test_report("prng_next_below()", same, "the same seed gives the same integers");
   }
 
   return failures;
@@ -319,14 +292,12 @@ static int check_below_determinism(void) {
 /**
  * Check the degenerate cases: n = 0 and n = 1 give 0 and consume no draw.
  *
- * Prints one PASS or FAIL line.
+ * Prints one line.
  *
  * @return int
  *   0 when the check passed, otherwise 1.
  */
 static int check_below_degenerate(void) {
-  int failures = 0;
-
   // The degenerate cases give 0 and consume no draw: the next raw output is
   // still the seed's first known answer.
   struct prng *degenerate_prng = prng_create(0);
@@ -334,14 +305,8 @@ static int check_below_degenerate(void) {
   uint64_t one_value = prng_next_below(degenerate_prng, 1);
   uint64_t first_output = prng_next(degenerate_prng);
   prng_destroy(degenerate_prng);
-  if ((empty_range == 0) && (one_value == 0) && (first_output == known_outputs_seed_0[0])) {
-    printf("PASS: n = 0 and n = 1 give 0 and consume no draw\n");
-  } else {
-    printf("FAIL: a degenerate n gave a wrong value or consumed a draw\n");
-    failures++;
-  }
-
-  return failures;
+  const int has_passed = ((empty_range == 0) && (one_value == 0) && (first_output == known_outputs_seed_0[0]));
+  return unit_test_report("prng_next_below()", has_passed, "n = 0 and n = 1 give 0 and consume no draw");
 }
 
 /**
@@ -349,7 +314,7 @@ static int check_below_degenerate(void) {
  * The outputs below 2^64 mod (2^63 + 1), which is 2^63 - 1, must not be taken,
  * and that is almost every second one.
  *
- * Prints one PASS or FAIL line.
+ * Prints one line.
  *
  * @return int
  *   0 when the check passed, otherwise 1.
@@ -360,10 +325,9 @@ static int check_below_rejection(void) {
   struct prng *prng = prng_create(42);
   struct prng *twin = prng_create(42);
   if (prng == NULL || twin == NULL) {
-    printf("FAIL: the rejection (prng_create returned NULL)\n");
     prng_destroy(prng);
     prng_destroy(twin);
-    return 1;
+    return unit_test_report("prng_create()", 0, "a generator for the rejection is missing");
   }
   // The twin gives the same outputs, and the test itself throws them away.
   int rejected_count = 0;
@@ -379,19 +343,16 @@ static int check_below_rejection(void) {
   }
   prng_destroy(prng);
   prng_destroy(twin);
-  if (wrong_count != 0 || rejected_count == 0) {
-    printf("FAIL: the rejection (%d wrong draws, %d outputs thrown away)\n", wrong_count, rejected_count);
-    return 1;
-  }
-  printf("PASS: the rejection, with %d outputs thrown away\n", rejected_count);
-  return 0;
+  char name[REPORT_NAME_SIZE];
+  snprintf(name, sizeof(name), "the rejection throws outputs away (%d) and gives no wrong draw (%d)", rejected_count, wrong_count);
+  return unit_test_report("prng_next_below()", (wrong_count == 0) && (rejected_count != 0), name);
 }
 
 /**
  * Check the integer in [0, n): the range for every n and seed, that both
  * values of n = 2 appear, determinism, and the degenerate cases.
  *
- * Prints PASS or FAIL lines, one per check.
+ * Prints one line per check.
  *
  * @return int
  *   0 when every check passed, otherwise the number of failed checks.
@@ -410,7 +371,7 @@ static int check_below(void) {
  * Check the derived seeds: the state fill agrees with them, the same inputs
  * give the same seed, and different indices give different seeds.
  *
- * Prints PASS or FAIL lines, one per check.
+ * Prints one line per check.
  *
  * @return int
  *   The number of checks that failed.
@@ -425,8 +386,7 @@ static int check_child_seed(void) {
   for (size_t s = 0; s < range_seed_count; s++) {
     struct prng *prng = prng_create(range_seeds[s]);
     if (prng == NULL) {
-      printf("FAIL: the state fill (prng_create returned NULL)\n");
-      failures++;
+      failures += unit_test_report("prng_create()", 0, "there is no generator for the state fill");
       continue;
     }
     int agrees = 1;
@@ -436,23 +396,15 @@ static int check_child_seed(void) {
       }
     }
     prng_destroy(prng);
-    if (agrees != 0) {
-      printf("PASS: the state fill agrees with prng_child_seed for seed %" PRIx64 "\n", range_seeds[s]);
-    } else {
-      printf("FAIL: the state fill disagrees with prng_child_seed for seed %" PRIx64 "\n", range_seeds[s]);
-      failures++;
-    }
+    char name[REPORT_NAME_SIZE];
+    snprintf(name, sizeof(name), "the state fill agrees with it for seed %" PRIx64, range_seeds[s]);
+    failures += unit_test_report("prng_child_seed()", agrees, name);
   }
 
   // The same inputs give the same seed.
   uint64_t first_seed = prng_child_seed(42, 3);
   uint64_t second_seed = prng_child_seed(42, 3);
-  if (first_seed == second_seed) {
-    printf("PASS: the same inputs give the same child seed\n");
-  } else {
-    printf("FAIL: the same inputs gave different child seeds\n");
-    failures++;
-  }
+  failures += unit_test_report("prng_child_seed()", first_seed == second_seed, "the same inputs give the same child seed");
 
   // Different indices give different seeds, for indices 0 to 9 of seed 42.
   uint64_t seeds[PRNG_DISTINCT_INDEX_COUNT];
@@ -467,12 +419,7 @@ static int check_child_seed(void) {
       }
     }
   }
-  if (all_distinct != 0) {
-    printf("PASS: different indices give different child seeds\n");
-  } else {
-    printf("FAIL: two indices gave the same child seed\n");
-    failures++;
-  }
+  failures += unit_test_report("prng_child_seed()", all_distinct, "different indices give different child seeds");
 
   return failures;
 }
@@ -482,7 +429,7 @@ static int check_child_seed(void) {
  * outputs as a fresh prng_create with the same seed, for seeds 0 and 42. A
  * reseed must replace the whole state, even after the generator has drawn.
  *
- * Prints PASS or FAIL lines, one per seed.
+ * Prints one line per seed.
  *
  * @return int
  *   The number of checks that failed.
@@ -500,8 +447,7 @@ static int check_reseed(void) {
     // must replace the whole state.
     struct prng *reused_prng = prng_create(UINT64_C(12345));
     if ((fresh_prng == NULL) || (reused_prng == NULL)) {
-      printf("FAIL: the reseeding (prng_create returned NULL)\n");
-      failures++;
+      failures += unit_test_report("prng_create()", 0, "a generator for the reseeding is missing");
       prng_destroy(fresh_prng);
       prng_destroy(reused_prng);
       continue;
@@ -525,12 +471,9 @@ static int check_reseed(void) {
     prng_destroy(fresh_prng);
     prng_destroy(reused_prng);
 
-    if (same != 0) {
-      printf("PASS: reseeding gives the same outputs for seed %" PRIx64 "\n", seed);
-    } else {
-      printf("FAIL: reseeding gave different outputs for seed %" PRIx64 "\n", seed);
-      failures++;
-    }
+    char name[REPORT_NAME_SIZE];
+    snprintf(name, sizeof(name), "reseeding gives the same outputs for seed %" PRIx64, seed);
+    failures += unit_test_report("prng_seed()", same, name);
   }
 
   return failures;
@@ -540,7 +483,7 @@ static int check_reseed(void) {
  * Check that the same seed gives the same raw stream: two generators seeded
  * alike agree on their first outputs.
  *
- * Prints one PASS or FAIL line.
+ * Prints one line.
  *
  * @return int
  *   0 when the check passed, otherwise 1.
@@ -549,10 +492,9 @@ static int check_determinism(void) {
   struct prng *first_prng = prng_create(7);
   struct prng *second_prng = prng_create(7);
   if ((first_prng == NULL) || (second_prng == NULL)) {
-    printf("FAIL: the raw determinism (prng_create returned NULL)\n");
     prng_destroy(first_prng);
     prng_destroy(second_prng);
-    return 1;
+    return unit_test_report("prng_create()", 0, "a generator for the raw determinism is missing");
   }
 
   int same = 1;
@@ -567,19 +509,14 @@ static int check_determinism(void) {
   prng_destroy(first_prng);
   prng_destroy(second_prng);
 
-  if (same != 0) {
-    printf("PASS: the same seed gives the same raw stream\n");
-    return 0;
-  }
-  printf("FAIL: the same seed gave different raw streams\n");
-  return 1;
+  return unit_test_report("prng_next()", same, "the same seed gives the same raw stream");
 }
 
 /**
  * Check the NULL handling: the value functions give 0, seed and destroy do
  * nothing.
  *
- * Prints one PASS or FAIL line.
+ * Prints one line.
  *
  * @return int
  *   0 when the check passed, otherwise 1.
@@ -591,12 +528,8 @@ static int check_null(void) {
   prng_seed(NULL, 42);
   prng_destroy(NULL);
 
-  if ((next_value == 0) && (next_double == 0.0) && (below_value == 0)) {
-    printf("PASS: the NULL generator gives 0, seed and destroy do nothing\n");
-    return 0;
-  }
-  printf("FAIL: the NULL generator did not give 0\n");
-  return 1;
+  const int has_passed = ((next_value == 0) && (next_double == 0.0) && (below_value == 0));
+  return unit_test_report("prng_next()", has_passed, "a NULL generator gives 0, and prng_seed() and prng_destroy() do nothing");
 }
 
 /** {@inheritdoc} */
