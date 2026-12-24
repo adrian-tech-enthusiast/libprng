@@ -21,6 +21,8 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
   shuffles all of it.
 - **Samples by weight:** `prng_sample_weighted()` draws several different entries, each with a chance by
   its weight, such as a raffle where one person holds more tickets.
+- **Shuffle any type:** `prng_shuffle()` shuffles an array of any entry size in place, in blocks of
+  32 bytes, and allocates nothing.
 - **Seeding again without allocating:** `prng_seed()` refills a generator.
 
 ## Standards and papers
@@ -33,6 +35,7 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
 | Sebastiano Vigna, [A PRNG shootout](https://prng.di.unimi.it/), "Generating uniform doubles in the unit interval" | the upper 53 bits of an output become a `double` | `prng_next_double()` |
 | Daniel Lemire, [Fast Random Integer Generation in an Interval](https://doi.org/10.1145/3230636) (ACM Transactions on Modeling and Computer Simulation, 2019; also on [arXiv](https://arxiv.org/abs/1805.10941)), section 3.1 | algorithm 3, the one of OpenBSD: it rejects the lowest outputs, so every number is equally likely | `prng_next_below()` |
 | Richard Durstenfeld, [Algorithm 235: Random permutation](https://doi.org/10.1145/364520.364540) (Communications of the ACM, 1964) | the shuffle in place, by exchanges | `prng_sample()` |
+| Donald E. Knuth, *The Art of Computer Programming*, volume 2: Seminumerical Algorithms, section 3.4.2 | Algorithm P: the Fisher-Yates shuffle from the last entry down, picking one of the first `i` entries | `prng_shuffle()` |
 | R. L. Plackett, [The Analysis of Permutations](https://doi.org/10.2307/2346567) (Applied Statistics, 1975) | the chance of each order: the weight of an entry, divided by the sum of those that aren't drawn yet. It is known as the Plackett-Luce model | `prng_sample_weighted()` |
 
 What is different:
@@ -191,6 +194,31 @@ It prints `The winners are Ana and Carla.`
   for the second one. With the same weights, that gives the same winners as one call.
 - **The time** grows with the size of the sample times the size of the pool.
 
+### Example 4: shuffle an array of any type
+
+It shuffles an array of names, and any other entry size works the same way:
+
+```c
+#include <prng.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+  const char *names[] = {"Ana", "Ben", "Carla", "Dario"};
+
+  struct prng *prng = prng_create(42);
+  int status = prng_shuffle(prng, names, 4, sizeof(names[0]));
+  prng_destroy(prng);
+  if (status != 0) {
+    return EXIT_FAILURE;
+  }
+  printf("The shuffled names are %s, %s, %s and %s.\n", names[0], names[1], names[2], names[3]);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints `The shuffled names are Dario, Ben, Ana and Carla.`
+
 ### Compiling
 
 Save an example as `my_program.c`, and link it with both libraries:
@@ -213,6 +241,7 @@ Each function is described in [`include/prng.h`](include/prng.h).
 | `uint64_t prng_next_below(struct prng *prng, uint64_t n)` | A uniform integer in [0, n) by rejection; 0 for a NULL generator or `n <= 1`, without consuming a draw. |
 | `int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size)` | Moves `sample_size` different entries of the pool, drawn at random, to its beginning; 1 for a NULL argument or a sample larger than the pool. |
 | `int prng_sample_weighted(struct prng *prng, const double *weights, size_t *pool, size_t pool_size, size_t sample_size)` | Moves `sample_size` different entries of the pool, drawn by their weights, to its beginning; the pool holds indexes into `weights`. 1 for a NULL argument, a sample larger than the number of entries with a weight above 0, a weight that is negative, infinite or not a number, or weights whose sum is too large. |
+| `int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size)` | Shuffles `count` entries of `item_size` bytes in place, with Algorithm P: from the last entry down, one of the first `i` entries changes places with entry `i - 1`. 1 for a NULL argument or an `item_size` of 0, changing nothing then, not even the generator. |
 | `uint64_t prng_child_seed(uint64_t seed, uint64_t index)` | SplitMix64's output number `index` from `seed`, `mix(seed + (index + 1) * 0x9E3779B97F4A7C15)`: the seed of parallel stream `index`. |
 
 The generator's state is public: `struct prng` holds `uint64_t state[PRNG_STATE_WORDS]`

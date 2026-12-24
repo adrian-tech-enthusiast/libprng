@@ -208,6 +208,35 @@ int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample
 int prng_sample_weighted(struct prng *prng, const double *weights, size_t *pool, size_t pool_size, size_t sample_size);
 
 /**
+ * Shuffle an array of any type in place: the Fisher-Yates shuffle, Algorithm P
+ * in section 3.4.2 of volume 2 of Knuth's The Art of Computer Programming.
+ *
+ * For i from count down to 2, prng_next_below(prng, i) picks one of the first
+ * i entries, and it changes places with entry i - 1. So a shuffle of count
+ * entries makes exactly count - 1 calls of prng_next_below(), with count,
+ * count - 1, ..., 2, and an array with 0 or 1 entries takes nothing from the
+ * generator. Every order is equally likely, and the same seed always gives
+ * the same order. For more than 57 entries, not every order can come up,
+ * because there are more orders than states of the generator. Two entries
+ * change places in blocks of 32 bytes, so no memory is allocated.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param void *items
+ *   The array to shuffle: count entries of item_size bytes each, in
+ *   count * item_size contiguous bytes.
+ * @param size_t count
+ *   The number of entries in the array.
+ * @param size_t item_size
+ *   The size of one entry, in bytes.
+ *
+ * @return int
+ *   0 on success; 1 for a NULL generator or array, or an item_size of 0.
+ *   Nothing changes then, not even the generator.
+ */
+int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size);
+
+/**
  * A stream's seed: SplitMix64's output step.
  *
  * Formula: mix(seed + (index + 1) * 0x9E3779B97F4A7C15), SplitMix64's output
