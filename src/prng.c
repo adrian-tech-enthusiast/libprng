@@ -327,7 +327,7 @@ int prng_sample_weighted(struct prng *prng, const double *weights, size_t *pool,
  * @param size_t first
  *   The position of one entry.
  * @param size_t second
- *   The position of the other one; may be the same.
+ *   The position of the other one; a different one.
  * @param size_t item_size
  *   The size of one entry, in bytes.
  */
@@ -361,7 +361,12 @@ int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size)
   // 2 entries, so a count of 0 or 1 makes no call at all.
   for (size_t i = count; i > 1; i--) {
     size_t pick = (size_t)prng_next_below(prng, (uint64_t)i);
-    exchange_items(items, pick, i - 1, item_size);
+    // A pick of entry i - 1 itself moves nothing, and is skipped: copying
+    // between the two addresses of one entry would overlap, which memcpy()
+    // does not allow.
+    if (pick != i - 1) {
+      exchange_items(items, pick, i - 1, item_size);
+    }
   }
   return 0;
 }
