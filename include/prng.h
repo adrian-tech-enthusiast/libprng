@@ -21,6 +21,8 @@
  *   https://arxiv.org/abs/1805.10941
  * @see https://doi.org/10.1145/364520.364540
  *   Richard Durstenfeld, "Algorithm 235: Random permutation", 1964.
+ * @see https://doi.org/10.2307/2346567
+ *   R. L. Plackett, "The Analysis of Permutations", 1975.
  */
 
 #ifndef PRNG_H
@@ -161,6 +163,49 @@ uint64_t prng_next_below(struct prng *prng, uint64_t n);
  *   pool. Nothing changes then.
  */
 int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size);
+
+/**
+ * Draw several different entries from a pool, each with a chance by its weight.
+ *
+ * It is prng_sample() for entries that aren't equally likely. The pool holds indexes
+ * into the weights. Afterwards its first sample_size entries are the sample, in the
+ * order in which they were drawn, and the rest of the pool is behind them. An entry
+ * is drawn with the chance weight / sum, where the sum is that of the entries that
+ * aren't drawn yet: the Plackett-Luce model. Only the ratio of two weights counts,
+ * and an entry with the weight 0 is never drawn.
+ *
+ * For each i from 0, the weights of the entries i to pool_size - 1 are added in the
+ * order of the pool, and one prng_next_double() times that sum is the target. The
+ * weights are added again in the same order, and the first entry where the sum so far
+ * is greater than the target changes places with the entry i. When rounding leaves
+ * none, it is the last entry with a weight above 0. So a sample uses exactly
+ * sample_size calls of prng_next_double(), the same seed always gives the same
+ * sample, and each entry of the sample costs two walks through the rest of the pool.
+ *
+ * To change the weights between two draws, draw one entry with each call, and give
+ * pool + 1 and pool_size - 1 for the next one. With the same weights, that gives the
+ * same entries as one call for all of them.
+ *
+ * @see https://doi.org/10.2307/2346567
+ *   R. L. Plackett, "The Analysis of Permutations", 1975.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param const double *weights
+ *   The weights: 0 or more, and finite. Their sum has to be finite too.
+ * @param size_t *pool
+ *   The entries to draw from. The caller fills it with indexes into the weights.
+ * @param size_t pool_size
+ *   The number of entries in the pool.
+ * @param size_t sample_size
+ *   The number of entries to draw, at most as many as have a weight above 0.
+ *
+ * @return int
+ *   0 on success. 1 for a NULL argument, a sample that is too large, and an entry
+ *   whose weight is negative, infinite or not a number, or when the sum of the weights
+ *   is too large for a double. Nothing changes then, not even the generator.
+ */
+int prng_sample_weighted(struct prng *prng, const double *weights, size_t *pool, size_t pool_size, size_t sample_size);
 
 /**
  * A stream's seed: SplitMix64's output step.
