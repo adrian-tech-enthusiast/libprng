@@ -216,8 +216,9 @@ int prng_sample_weighted(struct prng *prng, const double *weights, size_t *pool,
  * entries makes exactly count - 1 calls of prng_next_below(), with count,
  * count - 1, ..., 2, and an array with 0 or 1 entries takes nothing from the
  * generator. Every order is equally likely, and the same seed always gives
- * the same order. Two entries change places in blocks of 32 bytes, so no
- * memory is allocated.
+ * the same order. For more than 57 entries, not every order can come up,
+ * because there are more orders than states of the generator. Two entries
+ * change places in blocks of 32 bytes, so no memory is allocated.
  *
  * @param struct prng *prng
  *   The generator.
