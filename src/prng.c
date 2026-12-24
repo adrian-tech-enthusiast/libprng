@@ -9,6 +9,7 @@
  */
 
 #include <float.h>
+#include <math.h>
 #include <stdint.h>
 #include <allocator.h>
 #include "../include/prng.h"
@@ -183,6 +184,22 @@ uint64_t prng_next_below(struct prng *prng, uint64_t n) {
   return result;
 }
 
+/**
+ * Let two entries of a pool change places.
+ *
+ * @param size_t *pool
+ *   The pool.
+ * @param size_t first
+ *   The position of one entry.
+ * @param size_t second
+ *   The position of the other one; may be the same.
+ */
+static void exchange_entries(size_t *pool, size_t first, size_t second) {
+  size_t held = pool[first];
+  pool[first] = pool[second];
+  pool[second] = held;
+}
+
 /** {@inheritdoc} */
 int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size) {
   if (prng == NULL || pool == NULL || sample_size > pool_size) {
@@ -193,9 +210,99 @@ int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample
   // and swaps it to the end of the sample.
   for (size_t i = 0; i < sample_size; i++) {
     size_t offset = (size_t)prng_next_below(prng, pool_size - i);
-    size_t chosen = pool[i + offset];
-    pool[i + offset] = pool[i];
-    pool[i] = chosen;
+    exchange_entries(pool, i, i + offset);
+  }
+  return 0;
+}
+
+/**
+ * Tell whether a sample can be drawn by these weights.
+ *
+ * @param const double *weights
+ *   The weights.
+ * @param const size_t *pool
+ *   The indexes of the entries to draw from.
+ * @param size_t pool_size
+ *   The number of entries in the pool.
+ * @param size_t sample_size
+ *   The number of entries to draw.
+ *
+ * @return int
+ *   1 when it can; otherwise 0.
+ */
+static int can_draw_by_weight(const double *weights, const size_t *pool, size_t pool_size, size_t sample_size) {
+  double sum = 0.0;
+  size_t usable_count = 0;
+  for (size_t i = 0; i < pool_size; i++) {
+    double weight = weights[pool[i]];
+    if (weight < 0.0) {
+      return 0;
+    }
+    if (weight > 0.0) {
+      usable_count++;
+    }
+    sum += weight;
+  }
+  // An infinite weight, and one that is not a number, makes the sum so too.
+  return isfinite(sum) != 0 && sample_size <= usable_count;
+}
+
+/**
+ * Draw one entry by its weight. At least one has a weight above 0.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param const double *weights
+ *   The weights.
+ * @param const size_t *pool
+ *   The indexes of the entries to draw from.
+ * @param size_t pool_size
+ *   The number of entries in the pool.
+ *
+ * @return size_t
+ *   The position of the entry in the pool.
+ */
+static size_t draw_by_weight(struct prng *prng, const double *weights, const size_t *pool, size_t pool_size) {
+  double sum = 0.0;
+  for (size_t i = 0; i < pool_size; i++) {
+    sum += weights[pool[i]];
+  }
+  double uniform = prng_next_double(prng);
+  double target = uniform * sum;
+
+  // The sum so far grows only at an entry with a weight above 0. It is the same as
+  // the sum at the end, so the target is below it, but for the smallest numbers of
+  // all: 0.6 times the smallest double is that double again.
+  double sum_so_far = 0.0;
+  size_t last_usable = 0;
+  for (size_t i = 0; i < pool_size; i++) {
+    double weight = weights[pool[i]];
+    sum_so_far += weight;
+    if (sum_so_far > target) {
+      return i;
+    }
+    if (weight > 0.0) {
+      last_usable = i;
+    }
+  }
+  return last_usable;
+}
+
+/** {@inheritdoc} */
+int prng_sample_weighted(struct prng *prng, const double *weights, size_t *pool, size_t pool_size, size_t sample_size) {
+  if (prng == NULL || weights == NULL || pool == NULL) {
+    return 1;
+  }
+  int can_draw = can_draw_by_weight(weights, pool, pool_size, sample_size);
+  if (can_draw == 0) {
+    return 1;
+  }
+
+  // Each step draws one of the entries that aren't drawn yet, and moves it to the end
+  // of the sample.
+  for (size_t i = 0; i < sample_size; i++) {
+    size_t offset = draw_by_weight(prng, weights, pool + i, pool_size - i);
+    exchange_entries(pool, i, i + offset);
   }
   return 0;
 }

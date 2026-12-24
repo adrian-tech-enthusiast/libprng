@@ -6,6 +6,7 @@
 #include "allocation_unit_tests.h"
 #include "prng_unit_tests.h"
 #include "sample_unit_tests.h"
+#include "weighted_sample_unit_tests.h"
 
 /**
  * Room for the name of a check: its text, and two numbers of up to 20 digits.
@@ -32,7 +33,8 @@ int main(void) {
 
   int (*groups[])(void) = {
     run_prng_unit_tests,
-    run_sample_unit_tests
+    run_sample_unit_tests,
+    run_weighted_sample_unit_tests
   };
   for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++) {
     const int status = groups[i]();
