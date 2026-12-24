@@ -39,9 +39,10 @@
 #define ZERO_SAMPLE_COUNT 1000000
 
 /**
- * The entries of the calls that are refused.
+ * The entries of the calls that are refused, and their weights.
  */
 #define REFUSED_POOL_SIZE 3
+#define REFUSED_WEIGHT_COUNT 4
 
 /**
  * The weights from 1 to 4.
@@ -62,6 +63,11 @@ static const double distant_weights[] = {1e300, 1.0, 1e-300, DBL_TRUE_MIN};
  * Weights whose sum is close to the largest double.
  */
 static const double large_weights[] = {8e307, 4e307, 2e307};
+
+/**
+ * Weights where the second one is below 0.
+ */
+static const double partly_wrong_weights[] = {1.0, -1.0, 2.0, 3.0};
 
 /**
  * One sample that a second program worked out.
@@ -135,6 +141,7 @@ static const struct known_weighted_sample known_samples[] = {
   {"4 of 10", 12345, mixed_weights, 10, 4, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, {8, 3, 9, 4, 1, 5, 6, 7, 0, 2}, UINT64_C(0x8e2076aeed51c648)},
   {"all 9 of 10 that have a weight", 7, mixed_weights, 10, 9, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, {8, 5, 9, 2, 3, 4, 0, 1, 6, 7}, UINT64_C(0x26dd6ba0018e0163)},
   {"2 of the entries 9, 3 and 5", 1, mixed_weights, 3, 2, {9, 3, 5}, {5, 9, 3}, UINT64_C(0x92f89756082a4514)},
+  {"2 of the entries 0, 2 and 3, when the weight of 1 is below 0", 0, partly_wrong_weights, 3, 2, {0, 2, 3}, {3, 0, 2}, UINT64_C(0x1a5f849d4933e6e0)},
   {"weights from 1e300 to the smallest double", 3, distant_weights, 4, 4, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x6cb24c8fb224980a)},
   {"weights whose sum is close to the largest double", 5, large_weights, 3, 3, {0, 1, 2}, {0, 1, 2}, UINT64_C(0xd2511e20de933bc5)},
   {"none of 4", 42, small_weights, 4, 0, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x15780b2e0c2ec716)},
@@ -142,7 +149,7 @@ static const struct known_weighted_sample known_samples[] = {
 };
 
 /**
- * One call that is refused, with its three weights.
+ * One call that is refused.
  */
 struct refused_call {
   /**
@@ -155,9 +162,16 @@ struct refused_call {
   /**
    * The weights.
    *
-   * @var double weights[REFUSED_POOL_SIZE].
+   * @var double weights[REFUSED_WEIGHT_COUNT].
    */
-  double weights[REFUSED_POOL_SIZE];
+  double weights[REFUSED_WEIGHT_COUNT];
+
+  /**
+   * The pool.
+   *
+   * @var size_t pool[REFUSED_POOL_SIZE].
+   */
+  size_t pool[REFUSED_POOL_SIZE];
 
   /**
    * The number of entries to draw.
@@ -171,15 +185,16 @@ struct refused_call {
  * The calls that are refused because of their weights or their sample.
  */
 static const struct refused_call refused_calls[] = {
-  {"more entries than the pool has", {1.0, 1.0, 1.0}, 4},
-  {"more entries than have a weight above 0", {1.0, 0.0, 1.0}, 3},
-  {"one entry when every weight is 0", {0.0, 0.0, 0.0}, 1},
-  {"a weight below 0", {1.0, 5.0, -0.5}, 1},
-  {"a weight below 0 when none is drawn", {1.0, 5.0, -0.5}, 0},
-  {"an infinite weight", {1.0, INFINITY, 1.0}, 1},
-  {"a weight of minus infinity", {-INFINITY, 1.0, 1.0}, 1},
-  {"a weight that is not a number", {1.0, 1.0, NAN}, 1},
-  {"weights whose sum is too large for a double", {DBL_MAX, 1.0, DBL_MAX}, 1}
+  {"more entries than the pool has", {1.0, 1.0, 1.0, 1.0}, {0, 1, 2}, 4},
+  {"more entries than have a weight above 0", {1.0, 0.0, 1.0, 1.0}, {0, 1, 2}, 3},
+  {"one entry when every weight is 0", {0.0, 0.0, 0.0, 1.0}, {0, 1, 2}, 1},
+  {"a weight below 0", {1.0, 5.0, -0.5, 1.0}, {0, 1, 2}, 1},
+  {"a weight below 0 when none is drawn", {1.0, 5.0, -0.5, 1.0}, {0, 1, 2}, 0},
+  {"an infinite weight", {1.0, INFINITY, 1.0, 1.0}, {0, 1, 2}, 1},
+  {"a weight of minus infinity", {-INFINITY, 1.0, 1.0, 1.0}, {0, 1, 2}, 1},
+  {"a weight that is not a number", {1.0, 1.0, NAN, 1.0}, {0, 1, 2}, 1},
+  {"weights whose sum is too large for a double", {DBL_MAX, 1.0, DBL_MAX, 1.0}, {0, 1, 2}, 1},
+  {"a weight below 0 that isn't among the first three", {1.0, 2.0, 3.0, -1.0}, {0, 1, 3}, 1}
 };
 
 /**
@@ -352,12 +367,12 @@ static int check_refused(const struct refused_call *call) {
   struct prng untouched;
   prng_seed(&prng, 3);
   prng_seed(&untouched, 3);
-  size_t pool[REFUSED_POOL_SIZE] = {0, 1, 2};
-  const size_t same_pool[REFUSED_POOL_SIZE] = {0, 1, 2};
+  size_t pool[REFUSED_POOL_SIZE];
+  memcpy(pool, call->pool, sizeof(pool));
   const int status = prng_sample_weighted(&prng, call->weights, pool, REFUSED_POOL_SIZE, call->sample_size);
   const uint64_t output = prng_next(&prng);
   const uint64_t expected_output = prng_next(&untouched);
-  const int is_same = is_same_pool(pool, same_pool, REFUSED_POOL_SIZE);
+  const int is_same = is_same_pool(pool, call->pool, REFUSED_POOL_SIZE);
   const int is_right = (status == 1 && is_same == 1 && output == expected_output);
   return unit_test_report(SUBJECT, is_right, call->name);
 }
