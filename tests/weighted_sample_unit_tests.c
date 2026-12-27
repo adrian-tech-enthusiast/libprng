@@ -3,7 +3,8 @@
  * @brief The unit tests of prng_sample_weighted().
  *
  * The known samples come from a second program, written in Python from the published
- * algorithms alone.
+ * algorithms alone. No seed is known that gives the largest output, so one test writes the
+ * state that gives it, with the header of `src/`.
  */
 
 #include <float.h>
@@ -13,8 +14,10 @@
 #include <string.h>
 #include <test.h>
 #include "../include/prng.h"
+#include "../src/prng_state.h"
 #include "entries.h"
 #include "frequency.h"
+#include "next_output.h"
 #include "weighted_sample_unit_tests.h"
 
 /**
@@ -27,6 +30,11 @@
  */
 #define PAIR_POOL 4
 #define PAIR_TRIALS 1000000
+
+/**
+ * The draws from two equal weights whose sum is small.
+ */
+#define SMALL_SUM_TRIALS 1000000
 
 /**
  * The samples of the smallest weight.
@@ -241,6 +249,106 @@ static int check_smallest_weight(void) {
 }
 
 /**
+ * Two equal weights, and how often the first one is drawn.
+ */
+struct small_sum_case {
+  /**
+   * What the case is, for the line of the check.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * Each of the two weights.
+   *
+   * @var double weight.
+   */
+  double weight;
+
+  /**
+   * The chance of the first one.
+   *
+   * @var double first_chance.
+   */
+  double first_chance;
+};
+
+/**
+ * The smallest sum with right chances, and the smallest one of all. That one is 2 times the
+ * smallest double, so a target is 0, 1 or 2 times it. Only a number up to 0.25 becomes 0,
+ * where the first weight is drawn.
+ */
+static const struct small_sum_case small_sums[] = {
+  {"two weights whose sum is DBL_MIN", DBL_MIN / 2.0, 0.5},
+  {"two weights that are the smallest double", DBL_TRUE_MIN, 0.25},
+};
+
+/**
+ * Check how often the first one of two equal weights is drawn.
+ *
+ * @param const struct small_sum_case *small_sum
+ *   The weights and the chance.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_small_sum(const struct small_sum_case *small_sum) {
+  const double weights[] = {small_sum->weight, small_sum->weight};
+  const double chances[] = {small_sum->first_chance, 1.0 - small_sum->first_chance};
+  long counts[] = {0, 0};
+  struct prng *prng = prng_create(19);
+  int status = 0;
+  for (long i = 0; i < SMALL_SUM_TRIALS; i++) {
+    size_t entries[] = {0, 1};
+    struct prng_weighted_pool pool = {weights, 2, entries, 2};
+    status += prng_sample_weighted(prng, &pool, 1);
+    counts[entries[0]]++;
+  }
+  prng_destroy(prng);
+  int unlikely_count = count_unlikely(counts, chances, 2, SMALL_SUM_TRIALS);
+  return unit_test_report(small_sum->name, status == 0 && unlikely_count == 0, "the first one is drawn as often as the header says");
+}
+
+/**
+ * Check that the weights are added in the order of their entries.
+ *
+ * The weight 1 comes first, and eight weights of 2^-53 follow. In this order each small one
+ * is lost, so the sum is 1. The largest output gives a target a little below it, which is
+ * the first entry. In another order the small ones count, and the target is above 1.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_order_of_sum(void) {
+  const double weights[] = {1.0, 0x1p-53, 0x1p-53, 0x1p-53, 0x1p-53, 0x1p-53, 0x1p-53, 0x1p-53, 0x1p-53};
+  size_t entries[] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+  struct prng_weighted_pool pool = {weights, 9, entries, 9};
+  struct prng prng;
+  set_next_output(&prng, UINT64_MAX);
+  int status = prng_sample_weighted(&prng, &pool, 1);
+  return unit_test_report("prng_sample_weighted()", status == 0 && entries[0] == 0, "it adds the weights in the order of their entries");
+}
+
+/**
+ * Check that an index that stands in the pool twice can be drawn twice.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_index_twice(void) {
+  // The entry 0 has the weight 0, so only the index 1 can be drawn.
+  const double weights[] = {0.0, 1.0};
+  size_t entries[] = {1, 0, 1};
+  struct prng_weighted_pool pool = {weights, 2, entries, 3};
+  struct prng *prng = prng_create(23);
+  int status = prng_sample_weighted(prng, &pool, 2);
+  prng_destroy(prng);
+  int is_twice = entries[0] == 1 && entries[1] == 1;
+  return unit_test_report("prng_sample_weighted()", status == 0 && is_twice, "an index that stands in the pool twice is drawn twice");
+}
+
+/**
  * Check that three calls for one entry give the same as one call for three, as the header
  * says for weights that change in between.
  *
@@ -275,7 +383,12 @@ int run_weighted_sample_unit_tests(void) {
     failures += check_known_sample(&known_samples[i]);
   }
   failures += check_pairs();
+  for (size_t i = 0; i < sizeof(small_sums) / sizeof(small_sums[0]); i++) {
+    failures += check_small_sum(&small_sums[i]);
+  }
   failures += check_smallest_weight();
+  failures += check_order_of_sum();
+  failures += check_index_twice();
   failures += check_single_draws();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
