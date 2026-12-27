@@ -4,7 +4,9 @@
 #include <allocator_counter.h>
 #include <test.h>
 #include "allocation_unit_tests.h"
+#include "output_unit_tests.h"
 #include "prng_unit_tests.h"
+#include "refusal_unit_tests.h"
 #include "sample_unit_tests.h"
 #include "shuffle_unit_tests.h"
 #include "weighted_sample_unit_tests.h"
@@ -36,7 +38,9 @@ int main(void) {
     run_prng_unit_tests,
     run_sample_unit_tests,
     run_weighted_sample_unit_tests,
-    run_shuffle_unit_tests
+    run_shuffle_unit_tests,
+    run_output_unit_tests,
+    run_refusal_unit_tests
   };
   for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++) {
     const int status = groups[i]();

@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
-#include "../include/prng.h"
+#include "../src/prng_state.h"
 #include "weighted_sample_unit_tests.h"
 
 /**
@@ -95,6 +95,13 @@ struct known_weighted_sample {
   const double *weights;
 
   /**
+   * The number of weights.
+   *
+   * @var size_t weight_count.
+   */
+  size_t weight_count;
+
+  /**
    * The number of entries in the pool.
    *
    * @var size_t pool_size.
@@ -135,17 +142,17 @@ struct known_weighted_sample {
  * The known samples.
  */
 static const struct known_weighted_sample known_samples[] = {
-  {"2 of 4 with seed 0", 0, small_weights, 4, 2, {0, 1, 2, 3}, {3, 2, 1, 0}, UINT64_C(0x1a5f849d4933e6e0)},
-  {"2 of 4 with seed 42", 42, small_weights, 4, 2, {0, 1, 2, 3}, {0, 2, 1, 3}, UINT64_C(0xae17533239e499a1)},
-  {"all 4 with seed 42", 42, small_weights, 4, 4, {0, 1, 2, 3}, {0, 2, 3, 1}, UINT64_C(0xfde6dc7fe2ec5e64)},
-  {"4 of 10", 12345, mixed_weights, 10, 4, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, {8, 3, 9, 4, 1, 5, 6, 7, 0, 2}, UINT64_C(0x8e2076aeed51c648)},
-  {"all 9 of 10 that have a weight", 7, mixed_weights, 10, 9, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, {8, 5, 9, 2, 3, 4, 0, 1, 6, 7}, UINT64_C(0x26dd6ba0018e0163)},
-  {"2 of the entries 9, 3 and 5", 1, mixed_weights, 3, 2, {9, 3, 5}, {5, 9, 3}, UINT64_C(0x92f89756082a4514)},
-  {"2 of the entries 0, 2 and 3, when the weight of 1 is below 0", 0, partly_wrong_weights, 3, 2, {0, 2, 3}, {3, 0, 2}, UINT64_C(0x1a5f849d4933e6e0)},
-  {"weights from 1e300 to the smallest double", 3, distant_weights, 4, 4, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x6cb24c8fb224980a)},
-  {"weights whose sum is close to the largest double", 5, large_weights, 3, 3, {0, 1, 2}, {0, 1, 2}, UINT64_C(0xd2511e20de933bc5)},
-  {"none of 4", 42, small_weights, 4, 0, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x15780b2e0c2ec716)},
-  {"none of an empty pool", 42, small_weights, 0, 0, {0}, {0}, UINT64_C(0x15780b2e0c2ec716)}
+  {"2 of 4 with seed 0", 0, small_weights, 4, 4, 2, {0, 1, 2, 3}, {3, 2, 1, 0}, UINT64_C(0x1a5f849d4933e6e0)},
+  {"2 of 4 with seed 42", 42, small_weights, 4, 4, 2, {0, 1, 2, 3}, {0, 2, 1, 3}, UINT64_C(0xae17533239e499a1)},
+  {"all 4 with seed 42", 42, small_weights, 4, 4, 4, {0, 1, 2, 3}, {0, 2, 3, 1}, UINT64_C(0xfde6dc7fe2ec5e64)},
+  {"4 of 10", 12345, mixed_weights, 10, 10, 4, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, {8, 3, 9, 4, 1, 5, 6, 7, 0, 2}, UINT64_C(0x8e2076aeed51c648)},
+  {"all 9 of 10 that have a weight", 7, mixed_weights, 10, 10, 9, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, {8, 5, 9, 2, 3, 4, 0, 1, 6, 7}, UINT64_C(0x26dd6ba0018e0163)},
+  {"2 of the entries 9, 3 and 5", 1, mixed_weights, 10, 3, 2, {9, 3, 5}, {5, 9, 3}, UINT64_C(0x92f89756082a4514)},
+  {"2 of the entries 0, 2 and 3, when the weight of 1 is below 0", 0, partly_wrong_weights, 4, 3, 2, {0, 2, 3}, {3, 0, 2}, UINT64_C(0x1a5f849d4933e6e0)},
+  {"weights from 1e300 to the smallest double", 3, distant_weights, 4, 4, 4, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x6cb24c8fb224980a)},
+  {"weights whose sum is close to the largest double", 5, large_weights, 3, 3, 3, {0, 1, 2}, {0, 1, 2}, UINT64_C(0xd2511e20de933bc5)},
+  {"none of 4", 42, small_weights, 4, 4, 0, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x15780b2e0c2ec716)},
+  {"none of an empty pool", 42, small_weights, 4, 0, 0, {0}, {0}, UINT64_C(0x15780b2e0c2ec716)}
 };
 
 /**
@@ -230,10 +237,11 @@ static int is_same_pool(const size_t *pool, const size_t *expected, size_t pool_
  */
 static int check_known_sample(const struct known_weighted_sample *known) {
   struct prng prng;
-  prng_seed(&prng, known->seed);
+  int status = prng_seed(&prng, known->seed);
   size_t pool[LARGEST_POOL];
   memcpy(pool, known->pool, sizeof(pool));
-  const int status = prng_sample_weighted(&prng, known->weights, pool, known->pool_size, known->sample_size);
+  struct prng_weighted_pool weighted_pool = {known->weights, known->weight_count, pool, known->pool_size};
+  status += prng_sample_weighted(&prng, &weighted_pool, known->sample_size);
   const uint64_t next_output = prng_next(&prng);
   const int is_right_pool = is_same_pool(pool, known->expected, known->pool_size);
   const int is_right = (status == 0 && next_output == known->next_output && is_right_pool == 1);
@@ -253,12 +261,13 @@ static int check_known_sample(const struct known_weighted_sample *known) {
  */
 static int check_pairs(void) {
   struct prng prng;
-  prng_seed(&prng, 2);
+  int failed_seeds = prng_seed(&prng, 2);
   long counts[PAIR_POOL_SIZE][PAIR_POOL_SIZE] = {{0}};
-  int is_right = 1;
+  int is_right = failed_seeds == 0;
   for (long i = 0; i < PAIR_SAMPLE_COUNT; i++) {
     size_t pool[PAIR_POOL_SIZE] = {0, 1, 2, 3};
-    const int status = prng_sample_weighted(&prng, small_weights, pool, PAIR_POOL_SIZE, 2);
+    struct prng_weighted_pool weighted_pool = {small_weights, PAIR_POOL_SIZE, pool, PAIR_POOL_SIZE};
+    const int status = prng_sample_weighted(&prng, &weighted_pool, 2);
     if (status != 0) {
       is_right = 0;
     }
@@ -292,11 +301,12 @@ static int check_pairs(void) {
 static int check_weights_of_zero(void) {
   const double weights[ZERO_POOL_SIZE] = {0.0, 1.0, 0.0, 1.0, 0.0};
   struct prng prng;
-  prng_seed(&prng, 11);
-  int is_right = 1;
+  int failed_seeds = prng_seed(&prng, 11);
+  int is_right = failed_seeds == 0;
   for (long i = 0; i < ZERO_SAMPLE_COUNT; i++) {
     size_t pool[ZERO_POOL_SIZE] = {0, 1, 2, 3, 4};
-    const int status = prng_sample_weighted(&prng, weights, pool, ZERO_POOL_SIZE, 2);
+    struct prng_weighted_pool weighted_pool = {weights, ZERO_POOL_SIZE, pool, ZERO_POOL_SIZE};
+    const int status = prng_sample_weighted(&prng, &weighted_pool, 2);
     // The entries 1 and 3, in one order or the other.
     if (status != 0 || pool[0] + pool[1] != 4 || pool[0] % 2 != 1) {
       is_right = 0;
@@ -316,11 +326,12 @@ static int check_weights_of_zero(void) {
 static int check_smallest_weight(void) {
   const double weights[REFUSED_POOL_SIZE] = {0.0, DBL_TRUE_MIN, 0.0};
   struct prng prng;
-  prng_seed(&prng, 13);
-  int is_right = 1;
+  int failed_seeds = prng_seed(&prng, 13);
+  int is_right = failed_seeds == 0;
   for (int i = 0; i < 100; i++) {
     size_t pool[REFUSED_POOL_SIZE] = {0, 1, 2};
-    const int status = prng_sample_weighted(&prng, weights, pool, REFUSED_POOL_SIZE, 1);
+    struct prng_weighted_pool weighted_pool = {weights, REFUSED_POOL_SIZE, pool, REFUSED_POOL_SIZE};
+    const int status = prng_sample_weighted(&prng, &weighted_pool, 1);
     if (status != 0 || pool[0] != 1) {
       is_right = 0;
     }
@@ -337,13 +348,17 @@ static int check_smallest_weight(void) {
 static int check_single_calls(void) {
   struct prng at_once;
   struct prng one_by_one;
-  prng_seed(&at_once, 17);
-  prng_seed(&one_by_one, 17);
+  int status = prng_seed(&at_once, 17);
+  status += prng_seed(&one_by_one, 17);
   size_t pool[LARGEST_POOL] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
   size_t same_pool[LARGEST_POOL] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
-  int status = prng_sample_weighted(&at_once, mixed_weights, pool, LARGEST_POOL, 3);
+  struct prng_weighted_pool whole = {mixed_weights, LARGEST_POOL, pool, LARGEST_POOL};
+  status += prng_sample_weighted(&at_once, &whole, 3);
+  struct prng_weighted_pool rest = {mixed_weights, LARGEST_POOL, same_pool, LARGEST_POOL};
   for (size_t i = 0; i < 3; i++) {
-    status += prng_sample_weighted(&one_by_one, mixed_weights, same_pool + i, LARGEST_POOL - i, 1);
+    status += prng_sample_weighted(&one_by_one, &rest, 1);
+    rest.entries++;
+    rest.entry_count--;
   }
   const uint64_t output = prng_next(&at_once);
   const uint64_t same_output = prng_next(&one_by_one);
@@ -365,39 +380,18 @@ static int check_single_calls(void) {
 static int check_refused(const struct refused_call *call) {
   struct prng prng;
   struct prng untouched;
-  prng_seed(&prng, 3);
-  prng_seed(&untouched, 3);
+  int failed_seeds = prng_seed(&prng, 3);
+  failed_seeds += prng_seed(&untouched, 3);
   size_t pool[REFUSED_POOL_SIZE];
   memcpy(pool, call->pool, sizeof(pool));
-  const int status = prng_sample_weighted(&prng, call->weights, pool, REFUSED_POOL_SIZE, call->sample_size);
+  struct prng_weighted_pool weighted_pool = {call->weights, REFUSED_WEIGHT_COUNT, pool, REFUSED_POOL_SIZE};
+  const int status = prng_sample_weighted(&prng, &weighted_pool, call->sample_size);
   const uint64_t output = prng_next(&prng);
   const uint64_t expected_output = prng_next(&untouched);
   const int is_same = is_same_pool(pool, call->pool, REFUSED_POOL_SIZE);
-  const int is_right = (status == 1 && is_same == 1 && output == expected_output);
+  const int is_unchanged = (failed_seeds == 0 && is_same == 1 && output == expected_output);
+  const int is_right = (status == 1 && is_unchanged == 1);
   return unit_test_report(SUBJECT, is_right, call->name);
-}
-
-/**
- * Check the calls without a generator, without weights and without a pool.
- *
- * @return int
- *   0 when each was refused, otherwise 1.
- */
-static int check_missing_arguments(void) {
-  struct prng prng;
-  struct prng untouched;
-  prng_seed(&prng, 3);
-  prng_seed(&untouched, 3);
-  size_t pool[PAIR_POOL_SIZE] = {0, 1, 2, 3};
-  const size_t same_pool[PAIR_POOL_SIZE] = {0, 1, 2, 3};
-  int refused_count = prng_sample_weighted(NULL, small_weights, pool, PAIR_POOL_SIZE, 1);
-  refused_count += prng_sample_weighted(&prng, NULL, pool, PAIR_POOL_SIZE, 1);
-  refused_count += prng_sample_weighted(&prng, small_weights, NULL, PAIR_POOL_SIZE, 1);
-  const uint64_t output = prng_next(&prng);
-  const uint64_t expected_output = prng_next(&untouched);
-  const int is_same = is_same_pool(pool, same_pool, PAIR_POOL_SIZE);
-  const int is_right = (refused_count == 3 && is_same == 1 && output == expected_output);
-  return unit_test_report(SUBJECT, is_right, "no generator, no weights and no pool are refused");
 }
 
 /** {@inheritdoc} */
@@ -414,6 +408,5 @@ int run_weighted_sample_unit_tests(void) {
   for (size_t i = 0; i < sizeof(refused_calls) / sizeof(refused_calls[0]); i++) {
     failures += check_refused(&refused_calls[i]);
   }
-  failures += check_missing_arguments();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
-#include "../include/prng.h"
+#include "../src/prng_state.h"
 #include "shuffle_unit_tests.h"
 
 /**
@@ -232,10 +232,10 @@ static int check_all_orders_equally_likely(void) {
   long counts[ORDER_ENTRY_COUNT][ORDER_ENTRY_COUNT] = {{0}};
   int is_right = 1;
   for (uint64_t seed = 0; seed < ORDER_SEED_COUNT; seed++) {
-    prng_seed(&prng, seed);
+    int failed_seeds = prng_seed(&prng, seed);
     size_t pool[ORDER_ENTRY_COUNT] = {0, 1, 2};
     const int status = prng_shuffle(&prng, pool, ORDER_ENTRY_COUNT, sizeof(*pool));
-    if (status != 0) {
+    if (failed_seeds != 0 || status != 0) {
       is_right = 0;
     }
     counts[pool[0]][pool[1]]++;
@@ -279,15 +279,15 @@ static int check_all_orders_equally_likely(void) {
 static int check_refused(int has_generator, int has_items, size_t count, size_t item_size, const char *name) {
   struct prng prng;
   struct prng untouched;
-  prng_seed(&prng, 3);
-  prng_seed(&untouched, 3);
+  int failed_seeds = prng_seed(&prng, 3);
+  failed_seeds += prng_seed(&untouched, 3);
   size_t pool[3] = {10, 20, 30};
   struct prng *given_generator = (has_generator == 1) ? &prng : NULL;
   void *given_items = (has_items == 1) ? pool : NULL;
   const int status = prng_shuffle(given_generator, given_items, count, item_size);
   const uint64_t output = prng_next(&prng);
   const uint64_t expected_output = prng_next(&untouched);
-  int is_right = (status == 1 && output == expected_output);
+  int is_right = (failed_seeds == 0 && status == 1 && output == expected_output);
   for (size_t i = 0; i < sizeof(pool) / sizeof(pool[0]); i++) {
     if (pool[i] != 10 + 10 * i) {
       is_right = 0;

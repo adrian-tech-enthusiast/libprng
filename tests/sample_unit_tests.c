@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <test.h>
-#include "../include/prng.h"
+#include "../src/prng_state.h"
 #include "sample_unit_tests.h"
 
 /**
@@ -231,8 +231,8 @@ static int check_pairs_are_equally_likely(void) {
 static int check_refused(int has_generator, int has_pool, size_t sample_size, const char *name) {
   struct prng prng;
   struct prng untouched;
-  prng_seed(&prng, 3);
-  prng_seed(&untouched, 3);
+  int failed_seeds = prng_seed(&prng, 3);
+  failed_seeds += prng_seed(&untouched, 3);
   size_t pool[REFUSED_POOL_SIZE];
   fill_pool(pool, REFUSED_POOL_SIZE);
   struct prng *given_generator = (has_generator == 1) ? &prng : NULL;
@@ -240,7 +240,7 @@ static int check_refused(int has_generator, int has_pool, size_t sample_size, co
   const int status = prng_sample(given_generator, given_pool, REFUSED_POOL_SIZE, sample_size);
   const uint64_t output = prng_next(&prng);
   const uint64_t expected_output = prng_next(&untouched);
-  int is_right = (status == 1 && output == expected_output);
+  int is_right = (failed_seeds == 0 && status == 1 && output == expected_output);
   for (size_t i = 0; i < REFUSED_POOL_SIZE; i++) {
     if (pool[i] != i) {
       is_right = 0;
