@@ -22,7 +22,7 @@
  * stops here with the message.
  */
 _Static_assert(FLT_RADIX == 2 && DBL_MANT_DIG >= 53, "libprng needs a double of at least 53 bits: prng_next_double() puts 53 bits of an output into one");
-_Static_assert(SIZE_MAX <= UINT64_MAX, "libprng needs a size_t of at most 64 bits: prng_sample() and prng_shuffle() count in an uint64_t");
+_Static_assert(SIZE_MAX <= UINT64_MAX, "libprng needs a size_t of at most 64 bits: prng_sample() and prng_shuffle() count in a uint64_t");
 
 /**
  * Fill the state of a generator with the first outputs of SplitMix64.
