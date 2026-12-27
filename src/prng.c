@@ -94,7 +94,7 @@ static void prng_fill_state(struct prng *prng, uint64_t seed) {
 }
 
 /** {@inheritdoc} */
-struct prng *prng_create(uint64_t seed) {
+struct prng* prng_create(uint64_t seed) {
   struct prng *prng = allocator_allocate(1, sizeof(*prng));
   if (prng == NULL) {
     return NULL;

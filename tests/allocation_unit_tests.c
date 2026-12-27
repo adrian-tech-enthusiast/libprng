@@ -10,7 +10,6 @@
 #include "../include/prng.h"
 #include "allocation_unit_tests.h"
 #include "entries.h"
-#include "test_memory.h"
 
 /**
  * The most rounds of the job below, which is more than its requests.
@@ -48,7 +47,7 @@ static enum allocator_job_result use_generator(void *context) {
 
 /** {@inheritdoc} */
 int run_allocation_unit_tests(void) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   const struct allocator_counter_report report = allocator_counter_fail_each(counter, use_generator, NULL, MOST_ROUNDS);
   int failures = unit_test_report("a generator and its work", report.failed_count == 1, "they ask for memory once");
   failures += unit_test_report("prng_create()", report.wrong_count == 0, "it gives NULL without memory, and no block is left");

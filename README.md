@@ -55,7 +55,7 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v1.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.0.0) or later | gives the memory, and lets your program replace where it comes from |
 
 ## Installation
 
@@ -260,7 +260,7 @@ Each function is described in [`include/prng.h`](include/prng.h).
 
 | Function | What it does |
 |---|---|
-| `struct prng *prng_create(uint64_t seed)` | Creates a generator. Gives `NULL` when the memory is missing. |
+| `struct prng* prng_create(uint64_t seed)` | Creates a generator. Gives `NULL` when the memory is missing. |
 | `void prng_destroy(struct prng *prng)` | Frees a generator; `NULL` does nothing. |
 | `int prng_seed(struct prng *prng, uint64_t seed)` | Starts a generator anew, without any memory, and returns 0. Returns 1 without a generator. |
 | `uint64_t prng_next(struct prng *prng)` | Draws a number of 64 bits. Gives 0 without a generator. |

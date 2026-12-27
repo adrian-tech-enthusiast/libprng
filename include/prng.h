@@ -87,7 +87,7 @@ struct prng_weighted_pool {
  * @return struct prng*
  *   The generator, which prng_destroy() frees. NULL when the memory is missing.
  */
-struct prng *prng_create(uint64_t seed);
+struct prng* prng_create(uint64_t seed);
 
 /**
  * Free a generator.
