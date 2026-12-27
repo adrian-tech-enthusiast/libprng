@@ -1,9 +1,10 @@
 /**
- * @file output_unit_tests.c
- * @brief The unit tests of what becomes of a certain output.
+ * @file draw_unit_tests.c
+ * @brief The unit tests of prng_next_double() and prng_next_below().
  *
- * No seed is known that gives an output at the exact edge of a rule. So these tests write
- * the state that gives it, with the header of `src/`.
+ * No seed is known that gives an output at the exact edge of a rule. So some of these tests
+ * write the state that gives it, with the header of `src/`. The known draws come from a
+ * second program, written in Python from the published algorithms alone.
  */
 
 #include <stddef.h>
@@ -11,7 +12,12 @@
 #include <stdlib.h>
 #include <test.h>
 #include "../src/prng_state.h"
-#include "output_unit_tests.h"
+#include "draw_unit_tests.h"
+
+/**
+ * The number of known draws for each limit.
+ */
+#define DRAW_COUNT 5
 
 /**
  * What undoes a multiplication by 5, and one by 9: 5 * INVERSE_OF_5 is 1 modulo 2^64.
@@ -94,6 +100,57 @@ static const struct edge_case edge_cases[] = {
 };
 
 /**
+ * The first draws below a limit, with the seed 42.
+ */
+struct known_draws {
+  /**
+   * What the limit is, for the line of the check.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The limit.
+   *
+   * @var uint64_t limit.
+   */
+  uint64_t limit;
+
+  /**
+   * The draws.
+   *
+   * @var uint64_t draws[DRAW_COUNT].
+   */
+  uint64_t draws[DRAW_COUNT];
+
+  /**
+   * The output after them: it shows how many outputs the draws took.
+   *
+   * @var uint64_t next_output.
+   */
+  uint64_t next_output;
+};
+
+/**
+ * The known draws. For the limit of 2^63 + 1, almost every second output is rejected. For
+ * the limit of 1, none is taken.
+ */
+static const struct known_draws known_limits[] = {
+  {"draws below 1", 1, {0, 0, 0, 0, 0}, UINT64_C(0x15780b2e0c2ec716)},
+  {"draws below 2", 2, {0, 0, 1, 1, 0}, UINT64_C(0xc50da53101795238)},
+  {"draws below 6", 6, {0, 0, 5, 5, 4}, UINT64_C(0xc50da53101795238)},
+  {"draws below 1000", 1000, {742, 102, 9, 193, 476}, UINT64_C(0xc50da53101795238)},
+  {"draws below 2^63 + 1", (UINT64_C(1) << 63) + 1, {UINT64_C(3321214725393783200), UINT64_C(7834202072327348384), UINT64_C(9072180941210541667), UINT64_C(4975814793210974775), UINT64_C(4044606872079424945)}, UINT64_C(0xd99a2743ebe60087)},
+  {"draws below the largest limit", UINT64_MAX, {UINT64_C(1546998764402558742), UINT64_C(6990951692964543102), UINT64_C(12544586762248559009), UINT64_C(17057574109182124193), UINT64_C(18295552978065317476)}, UINT64_C(0xc50da53101795238)},
+};
+
+/**
+ * The first doubles with the seed 42.
+ */
+static const double known_doubles[] = {0x1.5780b2e0c2ec0p-4, 0x1.84136619b444ep-2, 0x1.5c2ea66473c93p-1};
+
+/**
  * Write a state that gives a certain output next.
  *
  * @param struct prng *prng
@@ -130,6 +187,23 @@ static int check_double(const struct double_case *value) {
 }
 
 /**
+ * Check the first doubles of a seed. Each one takes one output.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_known_doubles(void) {
+  struct prng *prng = prng_create(42);
+  int wrong_count = 0;
+  for (size_t i = 0; i < sizeof(known_doubles) / sizeof(known_doubles[0]); i++) {
+    double number = prng_next_double(prng);
+    wrong_count += (number == known_doubles[i]) ? 0 : 1;
+  }
+  prng_destroy(prng);
+  return unit_test_report("prng_next_double()", wrong_count == 0, "the first doubles are the known ones");
+}
+
+/**
  * Check the first output that is taken, and the last one that is rejected: for that one,
  * the next output counts.
  *
@@ -143,7 +217,8 @@ static int check_edge(const struct edge_case *edge) {
   struct prng prng;
   set_next_output(&prng, edge->rejected_count);
   uint64_t drawn = prng_next_below(&prng, edge->limit);
-  int failures = unit_test_report(edge->name, drawn == edge->rejected_count % edge->limit, "the first output behind the edge is taken");
+  uint64_t expected = edge->rejected_count % edge->limit;
+  int failures = unit_test_report(edge->name, drawn == expected, "the first output behind the edge is taken");
   if (edge->rejected_count == 0) {
     return failures;
   }
@@ -153,20 +228,45 @@ static int check_edge(const struct edge_case *edge) {
   set_next_output(&prng, edge->rejected_count - 1);
   set_next_output(&twin, edge->rejected_count - 1);
   uint64_t rejected = prng_next(&twin);
-  uint64_t expected = prng_next_below(&twin, edge->limit);
+  expected = prng_next_below(&twin, edge->limit);
   drawn = prng_next_below(&prng, edge->limit);
   int is_right = rejected == edge->rejected_count - 1 && drawn == expected;
   return failures + unit_test_report(edge->name, is_right, "the last output before the edge is rejected");
 }
 
+/**
+ * Check the first draws below a limit, and how many outputs they take.
+ *
+ * @param const struct known_draws *known
+ *   The limit and its draws.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_known_draws(const struct known_draws *known) {
+  struct prng *prng = prng_create(42);
+  int wrong_count = 0;
+  for (size_t i = 0; i < DRAW_COUNT; i++) {
+    uint64_t drawn = prng_next_below(prng, known->limit);
+    wrong_count += (drawn == known->draws[i]) ? 0 : 1;
+  }
+  uint64_t output = prng_next(prng);
+  prng_destroy(prng);
+  return unit_test_report(known->name, wrong_count == 0 && output == known->next_output, "they are the known ones");
+}
+
 /** {@inheritdoc} */
-int run_output_unit_tests(void) {
+int run_draw_unit_tests(void) {
   int failures = 0;
   for (size_t i = 0; i < sizeof(double_cases) / sizeof(double_cases[0]); i++) {
     failures += check_double(&double_cases[i]);
   }
+  failures += check_known_doubles();
   for (size_t i = 0; i < sizeof(edge_cases) / sizeof(edge_cases[0]); i++) {
     failures += check_edge(&edge_cases[i]);
+  }
+  for (size_t i = 0; i < sizeof(known_limits) / sizeof(known_limits[0]); i++) {
+    failures += check_known_draws(&known_limits[i]);
   }
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

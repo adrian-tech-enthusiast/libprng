@@ -1,36 +1,56 @@
+/**
+ * @file allocation_unit_tests.c
+ * @brief The unit tests of what happens when the memory is missing.
+ */
+
 #include <stddef.h>
-#include <stdio.h>
 #include <stdlib.h>
+#include <allocator_counter.h>
 #include <test.h>
 #include "../include/prng.h"
 #include "allocation_unit_tests.h"
+#include "entries.h"
+#include "test_memory.h"
 
 /**
- * Room for the name of a check: its text, and two numbers of up to 20 digits.
+ * The most rounds of the job below, which is more than its requests.
  */
-#define NAME_SIZE 96
+#define MOST_ROUNDS 10
+
+/**
+ * The number of entries that the job below shuffles.
+ */
+#define ENTRY_COUNT 20
+
+/**
+ * Create a generator, use it, and start it anew.
+ *
+ * @param void *context
+ *   Nothing.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended.
+ */
+static enum allocator_job_result use_generator(void *context) {
+  (void)context;
+  struct prng *prng = prng_create(1);
+  if (prng == NULL) {
+    return ALLOCATOR_JOB_FAILED;
+  }
+  size_t entries[ENTRY_COUNT];
+  fill_entries(entries, ENTRY_COUNT);
+  int status = prng_sample(prng, entries, ENTRY_COUNT, 5);
+  status += prng_shuffle(prng, entries, ENTRY_COUNT, sizeof(*entries));
+  status += prng_seed(prng, 2);
+  prng_destroy(prng);
+  return (status == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+}
 
 /** {@inheritdoc} */
-int run_allocation_unit_tests(struct allocator_counter *counter) {
-  int failures = 0;
-
-  // With enough memory: one call and one block, which goes back.
-  const size_t earlier_call_count = allocator_counter_calls(counter);
-  struct prng *prng = prng_create(1);
-  const size_t call_count = allocator_counter_calls(counter) - earlier_call_count;
-  const size_t block_count = allocator_counter_blocks(counter);
-  prng_destroy(prng);
-  const size_t left_count = allocator_counter_blocks(counter);
-  char name[NAME_SIZE];
-  snprintf(name, sizeof(name), "it takes 1 call and 1 block (%zu and %zu)", call_count, block_count);
-  failures += unit_test_report("prng_create()", (call_count == 1) && (block_count == 1), name);
-  failures += unit_test_report("prng_destroy()", left_count == 0, "it gives the block back");
-
-  // Without memory there is no generator, and destroying nothing does nothing.
-  allocator_counter_fail_once(counter, 1);
-  prng = prng_create(1);
-  allocator_counter_fail_none(counter);
-  failures += unit_test_report("prng_create()", prng == NULL, "it gives NULL without memory");
-  prng_destroy(prng);
+int run_allocation_unit_tests(void) {
+  struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter_report report = allocator_counter_fail_each(counter, use_generator, NULL, MOST_ROUNDS);
+  int failures = unit_test_report("a generator and its work", report.failed_count == 1, "they ask for memory once");
+  failures += unit_test_report("prng_create()", report.wrong_count == 0, "it gives NULL without memory, and no block is left");
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -166,8 +166,8 @@ uint64_t prng_next_below(struct prng *prng, uint64_t limit);
  * i + prng_next_below(prng, pool_size - i). It is Durstenfeld's algorithm 235, but from the
  * first entry on.
  *
- * Every ordered sample has the same chance, as long as there are enough seeds. A generator
- * has 2^64 of them, so right after a seed not every sample of 10 out of 100 entries can come
+ * With truly random outputs, every ordered sample would have the same chance. A generator
+ * has 2^64 seeds, so right after a seed not every sample of 10 out of 100 entries can come
  * up: there are more of these. In all, a generator has 2^256 - 1 states.
  *
  * @param struct prng *prng
@@ -225,9 +225,9 @@ int prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *poo
  * entry i - 1. So an array with 0 or 1 entries takes nothing from the generator. A shuffle
  * needs no memory, however large an entry is.
  *
- * Every order has the same chance, as long as there are enough seeds. A generator has 2^64
- * of them, so right after a seed not every order of more than 20 entries can come up. In
- * all, a generator has 2^256 - 1 states, which is enough for the orders of 57 entries.
+ * With truly random outputs, every order would have the same chance. A generator has 2^64
+ * seeds, so right after a seed not every order of more than 20 entries can come up. In all,
+ * a generator has 2^256 - 1 states, which is enough for the orders of 57 entries.
  *
  * @param struct prng *prng
  *   The generator.
