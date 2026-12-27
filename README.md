@@ -211,7 +211,9 @@ int main(void) {
 
 It prints `The songs are Morning and Lanterns.`
 
-- **Only the ratio of two weights counts:** 10, 20, 30 and 40 mean the same as 1, 2, 3 and 4.
+- **Only the ratio of two weights counts:** 10, 20, 30 and 40 mean the same as 1, 2, 3 and 4. For
+  that, the sum of the weights that are left has to be at least `DBL_MIN`, about 2.2e-308. If it can
+  be smaller, multiply all weights by the same large number, such as 1e300.
 - **An entry with the weight 0 is never drawn.** A sample can't be larger than the number of the
   others.
 - **Weights that change between two draws:** draw one entry with each call. Before the next one, add
@@ -269,11 +271,18 @@ Each function is described in [`include/prng.h`](include/prng.h).
 | `int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size)` | Shuffles an array of any type in place, and returns 0. |
 | `uint64_t prng_child_seed(uint64_t seed, uint64_t index)` | Gives the seed of stream `index`: output number `index` of SplitMix64, counted from 0. |
 
+The header also has one struct with fields, and one constant:
+
+| Name | What it is |
+|---|---|
+| `struct prng_weighted_pool` | What `prng_sample_weighted()` draws from: `const double *weights`, `size_t weight_count`, `size_t *entries` and `size_t entry_count`. |
+| `PRNG_NO_NUMBER` | What `prng_next_below()` gives when it has no number: `UINT64_MAX`, which is larger than every draw. |
+
 `prng_sample()`, `prng_sample_weighted()` and `prng_shuffle()` return 1 for a call that can't be
 right, and change nothing then, not even the generator. The header names each case.
 
 A generator has 2^64 seeds. So right after a seed, not every order of more than 20 entries can come
-up, and not every sample of 10 out of 100.
+up, and not every ordered sample of 10 out of 100.
 
 The known answers: for seed 0, the first five raw outputs are `99ec5f36cb75f2b4`,
 `bf6e1f784956452a`, `1a5f849d4933e6e0`, `6aa594f1262d2d2c` and `bba5ad4a1f842e59`; for seed 42, they

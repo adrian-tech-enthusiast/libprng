@@ -49,7 +49,8 @@ struct prng;
 struct prng_weighted_pool {
 
   /**
-   * The weights: finite, and 0 or more. Only their ratio counts.
+   * The weights: finite, and 0 or more. Only their ratio counts, but for a sum below
+   * DBL_MIN: prng_sample_weighted() says what happens then.
    *
    * @var const double *weights.
    */
@@ -167,8 +168,8 @@ uint64_t prng_next_below(struct prng *prng, uint64_t limit);
  * first entry on.
  *
  * With truly random outputs, every ordered sample would have the same chance. A generator
- * has 2^64 seeds, so right after a seed not every sample of 10 out of 100 entries can come
- * up: there are more of these. In all, a generator has 2^256 - 1 states.
+ * has 2^64 seeds, so right after a seed not every ordered sample of 10 out of 100 entries
+ * can come up: there are more of these. In all, a generator has 2^256 - 1 states.
  *
  * @param struct prng *prng
  *   The generator.
@@ -189,7 +190,8 @@ int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample
  * Draw several entries of a pool, each with a chance by its weight.
  *
  * Afterwards the first sample_size entries of the pool are the sample, in the order in which
- * they were drawn, and the rest is behind them. No entry is drawn twice. An entry is drawn
+ * they were drawn, and the rest is behind them. No entry is drawn twice. But an index that
+ * stands in the pool twice makes two entries, so it can be drawn twice. An entry is drawn
  * with the chance weight / sum, where the sum is that of the entries that aren't drawn yet:
  * the Plackett-Luce model. An entry with the weight 0 is never drawn.
  *
@@ -197,6 +199,12 @@ int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample
  * prng_next_double() times that sum is the target. The first entry where the sum so far is
  * above the target is drawn. When rounding leaves none, it is the last entry with a weight
  * above 0. So each draw costs two walks through the entries that are left.
+ *
+ * Such a chance needs a sum of at least DBL_MIN, the smallest double that has all its bits.
+ * Below it, the target has only a few values, and the chances become coarse: of two weights
+ * that are the smallest double of all, the first one is drawn in a quarter of the calls, and
+ * not in half of them. Multiply all weights by the same large number then, such as 1e300. A
+ * weight that is left alone is drawn, however small it is.
  *
  * To change the weights between two draws, draw one entry with each call. Before the next
  * call, let entries point to the entry behind it, and make entry_count smaller by one. With
