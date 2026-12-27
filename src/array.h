@@ -1,0 +1,42 @@
+/**
+ * @file array.h
+ * @brief What the samples and the shuffle share: whether an array can exist, and how two
+ *   entries of a pool change places.
+ */
+
+#ifndef ARRAY_H
+#define ARRAY_H
+
+#include <stddef.h>
+
+/**
+ * Tell whether an array of this size can exist. A count that a failed call gave, such as
+ * (size_t)-1, is refused by this.
+ *
+ * @param size_t count
+ *   The number of its entries.
+ * @param size_t item_size
+ *   The size of an entry in bytes, at least 1.
+ *
+ * @return int
+ *   1 when it can, otherwise 0: no array has more than PTRDIFF_MAX bytes, because two
+ *   pointers into it couldn't be subtracted then.
+ */
+int prng_internal_array_is_possible(size_t count, size_t item_size);
+
+/**
+ * Let two entries of a pool change places.
+ *
+ * Only the two samples need it. The items of a shuffle have any size, so shuffle.c exchanges
+ * their bytes.
+ *
+ * @param size_t *pool
+ *   The pool.
+ * @param size_t first
+ *   The position of one entry.
+ * @param size_t second
+ *   The position of the other one; may be the same.
+ */
+void prng_internal_exchange_entries(size_t *pool, size_t first, size_t second);
+
+#endif // ARRAY_H

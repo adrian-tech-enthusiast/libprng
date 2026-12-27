@@ -289,6 +289,24 @@ The known answers: for seed 0, the first five raw outputs are `99ec5f36cb75f2b4`
 are `15780b2e0c2ec716`, `6104d9866d113a7e`, `ae17533239e499a1`, `ecb8ad4703b360a1` and
 `fde6dc7fe2ec5e64`.
 
+## How it is built
+
+| File | What it does |
+|---|---|
+| `seed.c` | makes the seed of each stream from one seed, with SplitMix64 |
+| `generator.c` | creates a generator and seeds it, and draws a number of 64 bits, a `double`, or a whole number below a limit, with xoshiro256\*\* |
+| `array.c` | says whether an array of a size can exist, and exchanges two entries of a pool |
+| `sample.c` | draws entries of a pool, each one with the same chance |
+| `weighted_sample.c` | draws entries of a pool, each one with a chance by its weight |
+| `shuffle.c` | shuffles an array of any type |
+
+A file calls only those above it. `generator.h` says what a generator holds.
+
+**The way of a sample:** `prng_sample()` asks `array.c` whether the pool can exist. For each entry
+of the sample, `generator.c` draws a whole number below the number of entries that are left, and
+`array.c` exchanges the drawn entry with the first of them. The state of the generator came from
+`seed.c`, when your program created it or seeded it.
+
 ## From version 2 to version 3
 
 The same seed gives the same numbers as before, and the same samples and orders.

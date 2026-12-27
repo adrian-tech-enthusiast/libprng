@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
-#include "../src/prng_state.h"
+#include "../src/generator.h"
 #include "refusal_unit_tests.h"
 
 /**

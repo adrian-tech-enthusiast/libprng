@@ -11,7 +11,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <test.h>
-#include "../src/prng_state.h"
+#include "../src/generator.h"
 #include "draw_unit_tests.h"
 #include "next_output.h"
 

@@ -14,7 +14,7 @@
 #include <string.h>
 #include <test.h>
 #include "../include/prng.h"
-#include "../src/prng_state.h"
+#include "../src/generator.h"
 #include "entries.h"
 #include "frequency.h"
 #include "next_output.h"
