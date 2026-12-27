@@ -1,0 +1,176 @@
+/**
+ * @file generator_unit_tests.c
+ * @brief The unit tests of the seeds and the outputs.
+ *
+ * Every expected number comes from a second program, written in Python from the published
+ * algorithms alone.
+ */
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <test.h>
+#include "../include/prng.h"
+#include "generator_unit_tests.h"
+
+/**
+ * The number of known outputs for each seed.
+ */
+#define OUTPUT_COUNT 5
+
+/**
+ * The number of outputs of the long run.
+ */
+#define LONG_RUN 1000000
+
+/**
+ * The first outputs of a seed.
+ */
+struct known_outputs {
+  /**
+   * What the seed is, for the line of the check.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The seed.
+   *
+   * @var uint64_t seed.
+   */
+  uint64_t seed;
+
+  /**
+   * Its first outputs.
+   *
+   * @var uint64_t outputs[OUTPUT_COUNT].
+   */
+  uint64_t outputs[OUTPUT_COUNT];
+};
+
+/**
+ * The smallest seed, the one of the README, and the largest one.
+ */
+static const struct known_outputs known_seeds[] = {
+  {"the seed 0", 0, {UINT64_C(0x99ec5f36cb75f2b4), UINT64_C(0xbf6e1f784956452a), UINT64_C(0x1a5f849d4933e6e0), UINT64_C(0x6aa594f1262d2d2c), UINT64_C(0xbba5ad4a1f842e59)}},
+  {"the seed 42", 42, {UINT64_C(0x15780b2e0c2ec716), UINT64_C(0x6104d9866d113a7e), UINT64_C(0xae17533239e499a1), UINT64_C(0xecb8ad4703b360a1), UINT64_C(0xfde6dc7fe2ec5e64)}},
+  {"the largest seed", UINT64_MAX, {UINT64_C(0x8f5520d52a7ead08), UINT64_C(0xc476a018caa1802d), UINT64_C(0x81de31c0d260469e), UINT64_C(0xbf658d7e065f3c2f), UINT64_C(0x913593fda1bca32a)}},
+};
+
+/**
+ * The seed of a stream.
+ */
+struct known_child {
+  /**
+   * What the case is, for the line of the check.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The seed that the streams have in common.
+   *
+   * @var uint64_t seed.
+   */
+  uint64_t seed;
+
+  /**
+   * The number of the stream.
+   *
+   * @var uint64_t index.
+   */
+  uint64_t index;
+
+  /**
+   * The seed of the stream.
+   *
+   * @var uint64_t expected.
+   */
+  uint64_t expected;
+};
+
+/**
+ * The seeds of some streams. The number of the last stream wraps around to 0 in the formula.
+ */
+static const struct known_child known_children[] = {
+  {"stream 0 of the seed 0", 0, 0, UINT64_C(0xe220a8397b1dcdaf)},
+  {"stream 0 of the seed 42", 42, 0, UINT64_C(0xbdd732262feb6e95)},
+  {"stream 1 of the seed 42", 42, 1, UINT64_C(0x28efe333b266f103)},
+  {"the last stream of the seed 42", 42, UINT64_MAX, UINT64_C(0xa759ea27d4727622)},
+  {"stream 3 of the largest seed", UINT64_MAX, 3, UINT64_C(0x6d1db36ccba982d2)},
+};
+
+/**
+ * Tell whether the next outputs of a generator are the known ones.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param const uint64_t *expected
+ *   The known outputs.
+ *
+ * @return int
+ *   1 when they are, otherwise 0.
+ */
+static int gives_outputs(struct prng *prng, const uint64_t *expected) {
+  int wrong_count = 0;
+  for (size_t i = 0; i < OUTPUT_COUNT; i++) {
+    uint64_t output = prng_next(prng);
+    wrong_count += (output == expected[i]) ? 0 : 1;
+  }
+  return wrong_count == 0;
+}
+
+/**
+ * Check the first outputs of a seed: from a new generator, and from the same one after
+ * prng_seed().
+ *
+ * @param const struct known_outputs *known
+ *   The seed and its outputs.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_seed(const struct known_outputs *known) {
+  struct prng *prng = prng_create(known->seed);
+  int is_right = gives_outputs(prng, known->outputs);
+  int failures = unit_test_report(known->name, is_right, "a new generator gives its known outputs");
+  int status = prng_seed(prng, known->seed);
+  is_right = gives_outputs(prng, known->outputs);
+  prng_destroy(prng);
+  return failures + unit_test_report(known->name, status == 0 && is_right, "a used generator gives them after prng_seed()");
+}
+
+/**
+ * Check a million outputs. Each one is mixed into one number, so a single wrong output, or
+ * two that change places, give another number.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_long_run(void) {
+  struct prng *prng = prng_create(42);
+  uint64_t mixed = 0;
+  for (int i = 0; i < LONG_RUN; i++) {
+    uint64_t rotated = (mixed << 1) | (mixed >> 63);
+    mixed = rotated ^ prng_next(prng);
+  }
+  prng_destroy(prng);
+  return unit_test_report("prng_next()", mixed == UINT64_C(0x9957c03c2e74397c), "a million outputs are right");
+}
+
+/** {@inheritdoc} */
+int run_generator_unit_tests(void) {
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(known_seeds) / sizeof(known_seeds[0]); i++) {
+    failures += check_seed(&known_seeds[i]);
+  }
+  for (size_t i = 0; i < sizeof(known_children) / sizeof(known_children[0]); i++) {
+    const struct known_child *known = &known_children[i];
+    uint64_t seed = prng_child_seed(known->seed, known->index);
+    failures += unit_test_report("prng_child_seed()", seed == known->expected, known->name);
+  }
+  failures += check_long_run();
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}

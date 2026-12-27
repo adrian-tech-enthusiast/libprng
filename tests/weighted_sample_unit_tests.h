@@ -10,7 +10,7 @@
  * Run the unit tests of prng_sample_weighted().
  *
  * @return int
- *   EXIT_SUCCESS when every test passed, otherwise EXIT_FAILURE.
+ *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
  */
 int run_weighted_sample_unit_tests(void);
 

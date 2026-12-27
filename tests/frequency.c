@@ -1,0 +1,48 @@
+/**
+ * @file frequency.c
+ * @brief How often things come up, held against their chances.
+ */
+
+#include <stddef.h>
+#include <stdio.h>
+#include "frequency.h"
+
+/**
+ * How many standard deviations a count may be away from the expected one.
+ */
+#define MOST_DEVIATIONS 5.0
+
+/**
+ * Tell whether a thing came up about as often as its chance says.
+ *
+ * @param long count
+ *   How often it came up.
+ * @param double chance
+ *   Its chance.
+ * @param long trial_count
+ *   How often it could come up.
+ *
+ * @return int
+ *   1 when it did, otherwise 0.
+ */
+static int is_likely(long count, double chance, long trial_count) {
+  double expected = (double)trial_count * chance;
+  double variance = expected * (1.0 - chance);
+  double distance = (double)count - expected;
+
+  // The squares are compared, so no root is needed.
+  double largest_square = MOST_DEVIATIONS * MOST_DEVIATIONS * variance;
+  return distance * distance <= largest_square;
+}
+
+/** {@inheritdoc} */
+int count_unlikely(const long *counts, const double *chances, size_t count, long trial_count) {
+  int unlikely_count = 0;
+  for (size_t i = 0; i < count; i++) {
+    if (!is_likely(counts[i], chances[i], trial_count)) {
+      printf("Number %zu came up %ld times in %ld, with a chance of %g.\n", i, counts[i], trial_count, chances[i]);
+      unlikely_count++;
+    }
+  }
+  return unlikely_count;
+}

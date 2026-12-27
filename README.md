@@ -15,7 +15,7 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
   below.
 - **Parallel streams:** `prng_child_seed()` gives the seed of stream `i` from one seed. Any thread
   can compute it, so threads share no state.
-- **Uniform draws:** doubles in [0, 1), and integers in [0, n) by rejection, so no value is more
+- **Single draws:** a `double` in [0, 1), and a whole number below a limit, where no number is more
   likely than another.
 - **Samples:** `prng_sample()` draws several entries of a pool, and none of them twice.
 - **Samples by weight:** `prng_sample_weighted()` draws several entries, each with a chance by its
@@ -78,9 +78,15 @@ version 2.2.1:
    ldconfig -p | grep libprng.so
    ```
 
-To put the library into your program instead, link `libprng.a` from the same release, and
-`liballocator.a` after it. To build both yourself, clone the repository and run
-`.github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
+To put the library into your program instead, download `libprng.a` from the same release, and
+`liballocator.a` from the one of liballocator, and link them in this order:
+
+```bash
+gcc -o my_program my_program.c libprng.a liballocator.a
+```
+
+To build both yourself, clone the repository and run `.github/build.sh install`, which writes to
+`/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
 
@@ -273,6 +279,29 @@ The known answers: for seed 0, the first five raw outputs are `99ec5f36cb75f2b4`
 `bf6e1f784956452a`, `1a5f849d4933e6e0`, `6aa594f1262d2d2c` and `bba5ad4a1f842e59`; for seed 42, they
 are `15780b2e0c2ec716`, `6104d9866d113a7e`, `ae17533239e499a1`, `ecb8ad4703b360a1` and
 `fde6dc7fe2ec5e64`.
+
+## From version 2 to version 3
+
+The same seed gives the same numbers as before, and the same samples and orders.
+
+| Version 2 | Version 3 |
+|---|---|
+| A generator could stand on the stack, and its state was public | `prng_create()` makes every generator; the compiler reports each other use |
+| `prng_sample_weighted(prng, weights, pool, pool_size, sample_size)` | `prng_sample_weighted(prng, &pool, sample_size)`; the compiler reports each old call |
+| An entry that isn't an index into the weights read behind them | The call returns 1 |
+| A count that no array can have, such as `(size_t)-1`, was accepted | The call returns 1 |
+| `prng_next_below()` gave 0 without a generator and for a limit of 0 | It gives `PRNG_NO_NUMBER`, which is larger than every draw |
+| `prng_next_double()` gave 0 without a generator | It gives `NAN` |
+| `prng_seed()` returned nothing | It returns 0, or 1 without a generator; old calls still compile |
+| `PRNG_STATE_WORDS` was in the header | It isn't any more; the compiler reports each use |
+
+A draw by weight before and after:
+
+```diff
+-int status = prng_sample_weighted(prng, weights, entries, 4, 2);
++struct prng_weighted_pool pool = {weights, 4, entries, 4};
++int status = prng_sample_weighted(prng, &pool, 2);
+```
 
 ## Contributing
 
