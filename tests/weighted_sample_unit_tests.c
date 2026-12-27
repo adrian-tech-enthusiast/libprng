@@ -54,6 +54,11 @@ static const double distant_weights[] = {1e300, 1.0, 1e-300, DBL_TRUE_MIN};
 static const double large_weights[] = {8e307, 4e307, 2e307};
 
 /**
+ * Two weights with zeros around them.
+ */
+static const double weights_with_zeros[] = {0.0, 1.0, 0.0, 1.0, 0.0};
+
+/**
  * Weights of which one is wrong, but no entry uses it.
  */
 static const double partly_wrong_weights[] = {1.0, -1.0, 2.0, 3.0};
@@ -137,6 +142,8 @@ static const struct known_weighted_sample known_samples[] = {
   {"all 9 of 10 that have a weight", 7, mixed_weights, 10, 10, 9, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, {8, 5, 9, 2, 3, 4, 0, 1, 6, 7}, UINT64_C(0x26dd6ba0018e0163)},
   {"2 of the entries 9, 3 and 5", 1, mixed_weights, 10, 3, 2, {9, 3, 5}, {5, 9, 3}, UINT64_C(0x92f89756082a4514)},
   {"2 of 3, when a weight below 0 has no entry", 0, partly_wrong_weights, 4, 3, 2, {0, 2, 3}, {3, 0, 2}, UINT64_C(0x1a5f849d4933e6e0)},
+  {"both weights between zeros", 11, weights_with_zeros, 5, 5, 2, {0, 1, 2, 3, 4}, {1, 3, 2, 0, 4}, UINT64_C(0x3ec96828463614ad)},
+  {"both weights between zeros, the last one first", 0, weights_with_zeros, 5, 5, 2, {0, 1, 2, 3, 4}, {3, 1, 2, 0, 4}, UINT64_C(0x1a5f849d4933e6e0)},
   {"weights from 1e300 to the smallest double", 3, distant_weights, 4, 4, 4, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x6cb24c8fb224980a)},
   {"weights whose sum is close to the largest double", 5, large_weights, 3, 3, 3, {0, 1, 2}, {0, 1, 2}, UINT64_C(0xd2511e20de933bc5)},
   {"none of 4", 42, small_weights, 4, 4, 0, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x15780b2e0c2ec716)},

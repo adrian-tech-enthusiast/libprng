@@ -142,7 +142,13 @@ static const struct known_draws known_limits[] = {
   {"draws below 6", 6, {0, 0, 5, 5, 4}, UINT64_C(0xc50da53101795238)},
   {"draws below 1000", 1000, {742, 102, 9, 193, 476}, UINT64_C(0xc50da53101795238)},
   {"draws below 2^63 + 1", (UINT64_C(1) << 63) + 1, {UINT64_C(3321214725393783200), UINT64_C(7834202072327348384), UINT64_C(9072180941210541667), UINT64_C(4975814793210974775), UINT64_C(4044606872079424945)}, UINT64_C(0xd99a2743ebe60087)},
+  {"draws below the largest limit", UINT64_MAX, {UINT64_C(1546998764402558742), UINT64_C(6990951692964543102), UINT64_C(12544586762248559009), UINT64_C(17057574109182124193), UINT64_C(18295552978065317476)}, UINT64_C(0xc50da53101795238)},
 };
+
+/**
+ * The first doubles with the seed 42.
+ */
+static const double known_doubles[] = {0x1.5780b2e0c2ec0p-4, 0x1.84136619b444ep-2, 0x1.5c2ea66473c93p-1};
 
 /**
  * Write a state that gives a certain output next.
@@ -178,6 +184,23 @@ static int check_double(const struct double_case *value) {
   set_next_output(&prng, value->output);
   double number = prng_next_double(&prng);
   return failures + unit_test_value(value->name, number, value->expected, 0.0);
+}
+
+/**
+ * Check the first doubles of a seed. Each one takes one output.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_known_doubles(void) {
+  struct prng *prng = prng_create(42);
+  int wrong_count = 0;
+  for (size_t i = 0; i < sizeof(known_doubles) / sizeof(known_doubles[0]); i++) {
+    double number = prng_next_double(prng);
+    wrong_count += (number == known_doubles[i]) ? 0 : 1;
+  }
+  prng_destroy(prng);
+  return unit_test_report("prng_next_double()", wrong_count == 0, "the first doubles are the known ones");
 }
 
 /**
@@ -238,6 +261,7 @@ int run_draw_unit_tests(void) {
   for (size_t i = 0; i < sizeof(double_cases) / sizeof(double_cases[0]); i++) {
     failures += check_double(&double_cases[i]);
   }
+  failures += check_known_doubles();
   for (size_t i = 0; i < sizeof(edge_cases) / sizeof(edge_cases[0]); i++) {
     failures += check_edge(&edge_cases[i]);
   }

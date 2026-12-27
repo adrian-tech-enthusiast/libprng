@@ -283,7 +283,8 @@ static int check_refused_weights(void) {
 }
 
 /**
- * Check every pool without an array, or with a wrong count.
+ * Check every pool without an array, or with a wrong count. No entry is drawn, so the pool
+ * alone is what the call refuses.
  *
  * @return int
  *   The number of failed checks.
@@ -294,13 +295,15 @@ static int check_refused_pools(void) {
   const struct refused_pool refused_pools[] = {
     {"a pool without weights", {NULL, ENTRY_COUNT, entries, ENTRY_COUNT}},
     {"a pool without entries", {good_weights, ENTRY_COUNT, NULL, ENTRY_COUNT}},
+    {"an empty pool without weights", {NULL, 0, entries, 0}},
+    {"an empty pool without an array of entries", {good_weights, ENTRY_COUNT, NULL, 0}},
     {"a last entry that is equal to the number of weights", {good_weights, ENTRY_COUNT - 1, entries, ENTRY_COUNT}},
     {"one weight more than can exist", {good_weights, MOST_NUMBERS + 1, entries, ENTRY_COUNT}},
     {"one entry more than can exist", {good_weights, ENTRY_COUNT, entries, MOST_NUMBERS + 1}},
   };
-  int failures = check_refused_pool("no pool", NULL, 1, entries);
+  int failures = check_refused_pool("no pool", NULL, 0, entries);
   for (size_t i = 0; i < sizeof(refused_pools) / sizeof(refused_pools[0]); i++) {
-    failures += check_refused_pool(refused_pools[i].name, &refused_pools[i].pool, 1, entries);
+    failures += check_refused_pool(refused_pools[i].name, &refused_pools[i].pool, 0, entries);
   }
   return failures;
 }
@@ -340,6 +343,23 @@ static int check_status_without_generator(void) {
 }
 
 /**
+ * Check that a missing generator is refused also where there is nothing to draw.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_nothing_without_generator(void) {
+  size_t entries[ENTRY_COUNT] = {0, 1, 2};
+  struct prng_weighted_pool pool = {good_weights, ENTRY_COUNT, entries, 0};
+  int status = prng_sample(NULL, entries, 0, 0);
+  int failures = unit_test_report("prng_sample()", status == 1, "it refuses a missing generator for no entries too");
+  status = prng_sample_weighted(NULL, &pool, 0);
+  failures += unit_test_report("prng_sample_weighted()", status == 1, "it refuses a missing generator for no entries too");
+  status = prng_shuffle(NULL, entries, 0, sizeof(*entries));
+  return failures + unit_test_report("prng_shuffle()", status == 1, "it refuses a missing generator for no entries too");
+}
+
+/**
  * Check the calls that give a number, when there is no generator.
  *
  * @return int
@@ -354,6 +374,25 @@ static int check_number_without_generator(void) {
   failures += unit_test_report("prng_next_double()", is_missing, "it gives NAN without a generator");
   uint64_t drawn = prng_next_below(NULL, 6);
   return failures + unit_test_report("prng_next_below()", drawn == PRNG_NO_NUMBER, "it has no number without a generator");
+}
+
+/**
+ * Check a sample and a shuffle without an array.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_missing_array(void) {
+  struct prng prng;
+  int failures = prng_seed(&prng, SEED);
+  int status = prng_sample(&prng, NULL, ENTRY_COUNT, 1);
+  failures += check_unchanged("a sample without a pool", status, &prng, first_entries, first_entries);
+  status = prng_sample(&prng, NULL, 0, 0);
+  failures += check_unchanged("a sample of no entries without a pool", status, &prng, first_entries, first_entries);
+  status = prng_shuffle(&prng, NULL, ENTRY_COUNT, sizeof(size_t));
+  failures += check_unchanged("a shuffle without an array", status, &prng, first_entries, first_entries);
+  status = prng_shuffle(&prng, NULL, 0, sizeof(size_t));
+  return failures + check_unchanged("a shuffle of no entries without an array", status, &prng, first_entries, first_entries);
 }
 
 /**
@@ -378,7 +417,9 @@ int run_refusal_unit_tests(void) {
   failures += check_refused_weights();
   failures += check_largest_pool();
   failures += check_status_without_generator();
+  failures += check_nothing_without_generator();
   failures += check_number_without_generator();
+  failures += check_missing_array();
   failures += check_limit_zero();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
