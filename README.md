@@ -17,13 +17,15 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
   can compute it, so threads share no state.
 - **Uniform draws:** doubles in [0, 1), and integers in [0, n) by rejection, so no value is more
   likely than another.
-- **Samples without repeats:** `prng_sample()` draws several different numbers from a pool, or
-  shuffles all of it.
-- **Samples by weight:** `prng_sample_weighted()` draws several different entries, each with a chance by
-  its weight, such as a raffle where one person holds more tickets.
+- **Samples:** `prng_sample()` draws several entries of a pool, and none of them twice.
+- **Samples by weight:** `prng_sample_weighted()` draws several entries, each with a chance by its
+  weight, such as songs of which some are played more often.
 - **Shuffle any type:** `prng_shuffle()` shuffles an array of any entry size in place, in blocks of
   32 bytes, and allocates nothing.
-- **Seeding again without allocating:** `prng_seed()` refills a generator.
+- **Seeding again without memory:** `prng_seed()` starts a generator anew.
+
+**The numbers aren't for secrets,** such as keys and passwords, nor for a draw that somebody has a
+reason to guess, such as a raffle. A few outputs are enough to calculate all the others.
 
 ## Standards and papers
 
@@ -40,8 +42,8 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
 
 What is different:
 
-- `prng_next_below()` isn't the fast method of Lemire's title, which is his algorithm 5: that one gives
-  other numbers from the same outputs.
+- `prng_next_below()` isn't the fast method of Lemire's title, which is his algorithm 5: that one
+  gives other numbers from the same outputs.
 - Durstenfeld's shuffle starts at the last entry. `prng_sample()` starts at the first one, and stops
   when the sample is full.
 - The functions `jump()` and `long_jump()` of the authors' code aren't here. Parallel streams get
@@ -128,9 +130,9 @@ die roll:      5
 stream 1 seed: 28efe333b266f103
 ```
 
-### Example 2: draw the winners of a raffle
+### Example 2: put the participants of a study into two groups
 
-It draws three different tickets out of the numbers 1 to 100:
+It draws 5 of 10 participants. They get the new treatment, and the others get the usual one:
 
 ```c
 #include <prng.h>
@@ -138,31 +140,44 @@ It draws three different tickets out of the numbers 1 to 100:
 #include <stdlib.h>
 
 int main(void) {
-  // The pool holds what the sample is drawn from.
-  size_t tickets[100];
-  for (size_t i = 0; i < 100; i++) {
-    tickets[i] = i + 1;
+  // The pool holds the numbers of the participants.
+  size_t participants[10];
+  for (size_t i = 0; i < 10; i++) {
+    participants[i] = i + 1;
   }
 
   struct prng *prng = prng_create(42);
-  int status = prng_sample(prng, tickets, 100, 3);
+  int status = prng_sample(prng, participants, 10, 5);
   prng_destroy(prng);
   if (status != 0) {
     return EXIT_FAILURE;
   }
 
-  // The sample is at the beginning, in the order in which it was drawn.
-  printf("The winners are %zu, %zu and %zu.\n", tickets[0], tickets[1], tickets[2]);
+  // The sample is at the beginning, and the others are behind it.
+  printf("New treatment:  ");
+  for (size_t i = 0; i < 5; i++) {
+    printf(" %zu", participants[i]);
+  }
+  printf("\nUsual treatment:");
+  for (size_t i = 5; i < 10; i++) {
+    printf(" %zu", participants[i]);
+  }
+  printf("\n");
   return EXIT_SUCCESS;
 }
 ```
 
-It prints `The winners are 43, 20 and 22.`
+It prints:
+
+```text
+New treatment:   3 2 4 8 9
+Usual treatment: 6 7 1 5 10
+```
 
 ### Example 3: draw by weight
 
-Four people hold 1, 2, 3 and 4 tickets, and two of them win. Nobody wins twice, however many tickets
-they hold:
+A player picks two of four songs. A song with the weight 4 comes first four times as often as one
+with the weight 1:
 
 ```c
 #include <prng.h>
@@ -170,28 +185,32 @@ they hold:
 #include <stdlib.h>
 
 int main(void) {
-  const char *names[] = {"Ana", "Ben", "Carla", "Dario"};
-  const double tickets[] = {1, 2, 3, 4};
-  // The pool holds indexes into the weights.
-  size_t people[] = {0, 1, 2, 3};
+  const char *songs[] = {"Morning", "Harbour", "Lanterns", "Rain"};
+  const double weights[] = {1, 2, 3, 4};
+
+  // The pool: four weights, and four entries that are indexes into them.
+  size_t entries[] = {0, 1, 2, 3};
+  struct prng_weighted_pool pool = {weights, 4, entries, 4};
 
   struct prng *prng = prng_create(42);
-  int status = prng_sample_weighted(prng, tickets, people, 4, 2);
+  int status = prng_sample_weighted(prng, &pool, 2);
   prng_destroy(prng);
   if (status != 0) {
     return EXIT_FAILURE;
   }
-  printf("The winners are %s and %s.\n", names[people[0]], names[people[1]]);
+  printf("The songs are %s and %s.\n", songs[entries[0]], songs[entries[1]]);
   return EXIT_SUCCESS;
 }
 ```
 
-It prints `The winners are Ana and Carla.`
+It prints `The songs are Morning and Lanterns.`
 
 - **Only the ratio of two weights counts:** 10, 20, 30 and 40 mean the same as 1, 2, 3 and 4.
-- **An entry with the weight 0 is never drawn.** A sample can't be larger than the number of the others.
-- **Weights that change between two draws:** draw one entry with each call, and give `people + 1` and 3
-  for the second one. With the same weights, that gives the same winners as one call.
+- **An entry with the weight 0 is never drawn.** A sample can't be larger than the number of the
+  others.
+- **Weights that change between two draws:** draw one entry with each call. Before the next one, add
+  1 to `pool.entries`, and take 1 from `pool.entry_count`. With the same weights, that gives the
+  same entries as one call.
 - **The time** grows with the size of the sample times the size of the pool.
 
 ### Example 4: shuffle an array of any type
@@ -233,20 +252,22 @@ Each function is described in [`include/prng.h`](include/prng.h).
 
 | Function | What it does |
 |---|---|
-| `struct prng *prng_create(uint64_t seed)` | Creates a generator seeded with `seed`; NULL on failure. |
-| `void prng_destroy(struct prng *prng)` | Frees a generator; NULL does nothing. |
-| `void prng_seed(struct prng *prng, uint64_t seed)` | Refills an existing generator's state in place, allocating nothing; NULL does nothing. |
-| `uint64_t prng_next(struct prng *prng)` | The next raw 64-bit output; 0 for a NULL generator. |
-| `double prng_next_double(struct prng *prng)` | The next double in [0, 1), `(next >> 11) * 0x1.0p-53`; 0 for a NULL generator. |
-| `uint64_t prng_next_below(struct prng *prng, uint64_t n)` | A uniform integer in [0, n) by rejection; 0 for a NULL generator or `n <= 1`, without consuming a draw. |
-| `int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size)` | Moves `sample_size` different entries of the pool, drawn at random, to its beginning; 1 for a NULL argument or a sample larger than the pool. |
-| `int prng_sample_weighted(struct prng *prng, const double *weights, size_t *pool, size_t pool_size, size_t sample_size)` | Moves `sample_size` different entries of the pool, drawn by their weights, to its beginning; the pool holds indexes into `weights`. 1 for a NULL argument, a sample larger than the number of entries with a weight above 0, a weight that is negative, infinite or not a number, or weights whose sum is too large. |
-| `int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size)` | Shuffles `count` entries of `item_size` bytes in place, with Algorithm P: from the last entry down, one of the first `i` entries changes places with entry `i - 1`. 1 for a NULL argument or an `item_size` of 0, changing nothing then, not even the generator. |
-| `uint64_t prng_child_seed(uint64_t seed, uint64_t index)` | SplitMix64's output number `index` from `seed`, `mix(seed + (index + 1) * 0x9E3779B97F4A7C15)`: the seed of parallel stream `index`. |
+| `struct prng *prng_create(uint64_t seed)` | Creates a generator. Gives `NULL` when the memory is missing. |
+| `void prng_destroy(struct prng *prng)` | Frees a generator; `NULL` does nothing. |
+| `int prng_seed(struct prng *prng, uint64_t seed)` | Starts a generator anew, without any memory, and returns 0. Returns 1 without a generator. |
+| `uint64_t prng_next(struct prng *prng)` | Draws a number of 64 bits. Gives 0 without a generator. |
+| `double prng_next_double(struct prng *prng)` | Draws a number in [0, 1), a multiple of 2^-53. Gives `NAN` without a generator. |
+| `uint64_t prng_next_below(struct prng *prng, uint64_t limit)` | Draws a whole number in [0, `limit`), each one with the same chance. Gives `PRNG_NO_NUMBER` without a generator, and for a limit of 0. |
+| `int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size)` | Moves `sample_size` entries, drawn at random, to the beginning of the pool, and returns 0. |
+| `int prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size)` | Does the same with a chance by weight. The entries are indexes into the weights. |
+| `int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size)` | Shuffles an array of any type in place, and returns 0. |
+| `uint64_t prng_child_seed(uint64_t seed, uint64_t index)` | Gives the seed of stream `index`: output number `index` of SplitMix64, counted from 0. |
 
-The generator's state is public: `struct prng` holds `uint64_t state[PRNG_STATE_WORDS]`
-(`PRNG_STATE_WORDS` is 4), as the reference code's `s[]`. The state is filled with the first four
-SplitMix64 outputs of the seed.
+`prng_sample()`, `prng_sample_weighted()` and `prng_shuffle()` return 1 for a call that can't be
+right, and change nothing then, not even the generator. The header names each case.
+
+A generator has 2^64 seeds. So right after a seed, not every order of more than 20 entries can come
+up, and not every sample of 10 out of 100.
 
 The known answers: for seed 0, the first five raw outputs are `99ec5f36cb75f2b4`,
 `bf6e1f784956452a`, `1a5f849d4933e6e0`, `6aa594f1262d2d2c` and `bba5ad4a1f842e59`; for seed 42, they

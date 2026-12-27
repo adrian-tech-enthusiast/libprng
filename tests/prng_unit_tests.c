@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <test.h>
-#include "../include/prng.h"
+#include "../src/prng_state.h"
 #include "prng_unit_tests.h"
 
 /**
@@ -290,23 +290,18 @@ static int check_below_determinism(void) {
 }
 
 /**
- * Check the degenerate cases: n = 0 and n = 1 give 0 and consume no draw.
- *
- * Prints one line.
+ * Check a limit of 1: the number is 0, and nothing is drawn.
  *
  * @return int
  *   0 when the check passed, otherwise 1.
  */
-static int check_below_degenerate(void) {
-  // The degenerate cases give 0 and consume no draw: the next raw output is
-  // still the seed's first known answer.
-  struct prng *degenerate_prng = prng_create(0);
-  uint64_t empty_range = prng_next_below(degenerate_prng, 0);
-  uint64_t one_value = prng_next_below(degenerate_prng, 1);
-  uint64_t first_output = prng_next(degenerate_prng);
-  prng_destroy(degenerate_prng);
-  const int has_passed = ((empty_range == 0) && (one_value == 0) && (first_output == known_outputs_seed_0[0]));
-  return unit_test_report("prng_next_below()", has_passed, "n = 0 and n = 1 give 0 and consume no draw");
+static int check_below_one(void) {
+  struct prng *prng = prng_create(0);
+  uint64_t drawn = prng_next_below(prng, 1);
+  uint64_t first_output = prng_next(prng);
+  prng_destroy(prng);
+  int is_right = drawn == 0 && first_output == known_outputs_seed_0[0];
+  return unit_test_report("prng_next_below()", is_right, "a limit of 1 gives 0 and draws nothing");
 }
 
 /**
@@ -363,7 +358,7 @@ static int check_below(void) {
   failures += check_below_two_values();
   failures += check_below_rejection();
   failures += check_below_determinism();
-  failures += check_below_degenerate();
+  failures += check_below_one();
   return failures;
 }
 
@@ -390,7 +385,7 @@ static int check_child_seed(void) {
       continue;
     }
     int agrees = 1;
-    for (size_t i = 0; i < PRNG_STATE_WORDS; i++) {
+    for (size_t i = 0; i < STATE_WORDS; i++) {
       if (prng->state[i] != prng_child_seed(range_seeds[s], i)) {
         agrees = 0;
       }
@@ -456,7 +451,7 @@ static int check_reseed(void) {
     // Only the change of the state counts here, not the two numbers.
     (void)prng_next(reused_prng);
     (void)prng_next(reused_prng);
-    prng_seed(reused_prng, seed);
+    failures += prng_seed(reused_prng, seed);
 
     // The two must agree on the next many outputs.
     int same = 1;
@@ -513,23 +508,15 @@ static int check_determinism(void) {
 }
 
 /**
- * Check the NULL handling: the value functions give 0, seed and destroy do
- * nothing.
- *
- * Prints one line.
+ * Check the two calls that have no way to refuse a missing generator.
  *
  * @return int
  *   0 when the check passed, otherwise 1.
  */
 static int check_null(void) {
-  uint64_t next_value = prng_next(NULL);
-  double next_double = prng_next_double(NULL);
-  uint64_t below_value = prng_next_below(NULL, 43);
-  prng_seed(NULL, 42);
   prng_destroy(NULL);
-
-  const int has_passed = ((next_value == 0) && (next_double == 0.0) && (below_value == 0));
-  return unit_test_report("prng_next()", has_passed, "a NULL generator gives 0, and prng_seed() and prng_destroy() do nothing");
+  uint64_t output = prng_next(NULL);
+  return unit_test_report("prng_next()", output == 0, "it gives 0 without a generator, and prng_destroy() does nothing");
 }
 
 /** {@inheritdoc} */

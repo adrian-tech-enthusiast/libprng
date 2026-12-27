@@ -1,21 +1,22 @@
 /**
  * @file prng.h
- * @brief The library's random numbers: xoshiro256** with SplitMix64 seeding.
+ * @brief Random numbers that can be repeated: xoshiro256** with seeds from SplitMix64.
  *
- * xoshiro256** (Blackman and Vigna), as figure 4 of the paper and the authors'
- * reference code have it: its output step reads s[1], not s[0]. The state is
- * filled with the first four outputs of SplitMix64 (Vigna) started from the seed,
- * as section 5.3 of the paper suggests. prng_child_seed derives the seeds of
- * parallel streams from one seed, so streams need no shared state.
+ * The same seed gives the same numbers on every machine. A generator belongs to one thread
+ * at a time. Threads that draw at the same time have a generator each, with a seed from
+ * prng_child_seed().
+ *
+ * The numbers aren't for secrets, such as keys and passwords, nor for a draw that somebody
+ * has a reason to guess: a few outputs are enough to calculate all the others.
  *
  * @see https://doi.org/10.1145/3460772
  *   David Blackman and Sebastiano Vigna, "Scrambled Linear Pseudorandom Number
- *   Generators", 2021. Also at https://arxiv.org/abs/1805.01407
+ *   Generators", 2021: the generator, and in section 5.3 its seeds. Also at
+ *   https://arxiv.org/abs/1805.01407
  * @see https://prng.di.unimi.it/xoshiro256starstar.c
- *   The xoshiro256** reference code, David Blackman and Sebastiano Vigna,
- *   2018.
+ *   The code of xoshiro256** by David Blackman and Sebastiano Vigna, 2018.
  * @see https://prng.di.unimi.it/splitmix.c
- *   The SplitMix64 reference code, Sebastiano Vigna, 2015.
+ *   The code of SplitMix64 by Sebastiano Vigna, 2015.
  * @see https://doi.org/10.1145/3230636
  *   Daniel Lemire, "Fast Random Integer Generation in an Interval", 2019. Also at
  *   https://arxiv.org/abs/1805.10941
@@ -32,35 +33,58 @@
 #include <stdint.h>
 
 /**
- * The number of 64-bit words in the generator's state.
+ * What prng_next_below() gives when it has no number. It is never a draw, because a draw is
+ * below its limit, and no limit is above this value.
  */
-#define PRNG_STATE_WORDS 4
+#define PRNG_NO_NUMBER UINT64_MAX
 
 /**
- * The xoshiro256** generator: its state, four 64-bit words, as the authors'
- * reference code's s[].
+ * A generator. prng_create() makes it, and prng_destroy() frees it.
  */
-struct prng {
+struct prng;
+
+/**
+ * The entries that prng_sample_weighted() draws from, and their weights.
+ */
+struct prng_weighted_pool {
+
   /**
-   * The generator's state: four 64-bit words, as the reference code's s[].
+   * The weights: finite, and 0 or more. Only their ratio counts.
    *
-   * @var uint64_t state[PRNG_STATE_WORDS].
+   * @var const double *weights.
    */
-  uint64_t state[PRNG_STATE_WORDS];
+  const double *weights;
+
+  /**
+   * The number of weights.
+   *
+   * @var size_t weight_count.
+   */
+  size_t weight_count;
+
+  /**
+   * The entries. Each one is an index into the weights.
+   *
+   * @var size_t *entries.
+   */
+  size_t *entries;
+
+  /**
+   * The number of entries.
+   *
+   * @var size_t entry_count.
+   */
+  size_t entry_count;
 };
 
 /**
- * Create a generator seeded with a 64-bit seed.
- *
- * The state is filled with the first four outputs of SplitMix64 started from
- * the seed, through the same function that gives a stream's seed.
+ * Create a generator.
  *
  * @param uint64_t seed
- *   The seed; any value works.
+ *   The seed. Every number is a good one.
  *
  * @return struct prng*
- *   The new generator, which prng_destroy() frees. NULL when the memory is
- *   missing.
+ *   The generator, which prng_destroy() frees. NULL when the memory is missing.
  */
 struct prng *prng_create(uint64_t seed);
 
@@ -68,188 +92,171 @@ struct prng *prng_create(uint64_t seed);
  * Free a generator.
  *
  * @param struct prng *prng
- *   The generator to free; NULL does nothing.
+ *   The generator. NULL is allowed, and nothing happens then.
  */
 void prng_destroy(struct prng *prng);
 
 /**
- * Reseed an existing generator: refill its state in place.
+ * Start a generator anew, as if prng_create() had just made it with this seed.
  *
- * The state is filled with the first four outputs of SplitMix64 started from
- * the seed, as prng_create does. A program that reuses one generator for
- * several streams reseeds it with this function, so reseeding allocates
- * nothing.
+ * It needs no memory, so one generator can serve many streams.
  *
  * @param struct prng *prng
- *   The generator to reseed; NULL does nothing.
+ *   The generator.
  * @param uint64_t seed
- *   The seed; any value works.
+ *   The seed. Every number is a good one.
+ *
+ * @return int
+ *   0 on success. 1 without a generator.
  */
-void prng_seed(struct prng *prng, uint64_t seed);
+int prng_seed(struct prng *prng, uint64_t seed);
 
 /**
- * The generator's next output: one step of xoshiro256**.
- *
- * The step is the authors' reference code's, and figure 4 of their paper has it
- * too; the output reads s[1], not s[0].
+ * Draw a number of 64 bits: one step of xoshiro256**, as figure 4 of the paper has it.
  *
  * @param struct prng *prng
- *   The generator; NULL gives 0.
+ *   The generator.
  *
  * @return uint64_t
- *   The next 64-bit output; 0 for a NULL generator.
+ *   The number. Without a generator it is 0, and nothing tells that from a draw: every
+ *   number of 64 bits is a good one.
  */
 uint64_t prng_next(struct prng *prng);
 
 /**
- * The generator's next double in [0, 1).
+ * Draw a number from 0 to 1, without the 1.
  *
- * Formula: (next >> 11) * 0x1.0p-53, the top 53 bits of the output scaled by
- * 2^-53. The shift leaves 53 bits, so the conversion to double is exact. The
- * formula is Vigna's, from https://prng.di.unimi.it/
+ * It is a multiple of 2^-53, made of the upper 53 bits of one output of prng_next(). This is
+ * Vigna's way, from https://prng.di.unimi.it/
  *
  * @param struct prng *prng
- *   The generator; NULL gives 0.
+ *   The generator.
  *
  * @return double
- *   The next double in [0, 1); 0 for a NULL generator.
+ *   The number. NAN without a generator.
  */
 double prng_next_double(struct prng *prng);
 
 /**
- * The generator's next integer in [0, n), by rejection.
+ * Draw a whole number below a limit, each one with the same chance.
  *
- * A modulo of the raw output would be biased, because 2^64 is not a multiple
- * of n, so draws below a threshold are rejected first: the accepted range
- * holds a multiple of n values, so every residue appears equally often. It is
- * algorithm 3 in section 3.1 of Lemire's paper, the one of OpenBSD. An
- * empty range (n == 0) or a one-value range (n == 1) gives 0 without
- * consuming a draw.
+ * The remainder of an output alone would prefer the small numbers, because 2^64 isn't a
+ * multiple of every limit. So the lowest outputs are rejected, and another one is drawn
+ * (algorithm 3 in section 3.1 of Lemire's paper). For a limit of 1, the number is 0, and
+ * nothing is drawn.
  *
  * @param struct prng *prng
- *   The generator; NULL gives 0.
- * @param uint64_t n
- *   The size of the range [0, n).
+ *   The generator.
+ * @param uint64_t limit
+ *   The limit: the number is from 0 to limit - 1.
  *
  * @return uint64_t
- *   A uniform integer in [0, n); 0 for a NULL generator or n <= 1.
+ *   The number. PRNG_NO_NUMBER without a generator, and for a limit of 0.
  */
-uint64_t prng_next_below(struct prng *prng, uint64_t n);
+uint64_t prng_next_below(struct prng *prng, uint64_t limit);
 
 /**
- * Draw several different entries from a pool, by a partial Fisher-Yates shuffle:
- * Durstenfeld's algorithm 235, but from the first entry on.
+ * Draw several entries of a pool, each of the others with the same chance.
  *
- * Afterwards the first sample_size entries of the pool are the sample, in the
- * order in which they were drawn, and the rest of the pool is behind them. Every
- * ordered sample is equally likely. A sample as large as the pool is a full
- * shuffle.
+ * Afterwards the first sample_size entries of the pool are the sample, in the order in which
+ * they were drawn, and the rest is behind them. No entry is drawn twice. A sample as large
+ * as the pool is a shuffle.
  *
  * For each i from 0, the entry i changes places with the entry
- * i + prng_next_below(prng, pool_size - i). So a sample uses exactly sample_size
- * calls of prng_next_below(), and the same seed always gives the same sample.
+ * i + prng_next_below(prng, pool_size - i). It is Durstenfeld's algorithm 235, but from the
+ * first entry on.
+ *
+ * Every ordered sample has the same chance, as long as there are enough seeds. A generator
+ * has 2^64 of them, so right after a seed not every sample of 10 out of 100 entries can come
+ * up: there are more of these. In all, a generator has 2^256 - 1 states.
  *
  * @param struct prng *prng
  *   The generator.
  * @param size_t *pool
- *   The entries to draw from. The caller fills it, with any numbers.
+ *   The entries. They may be any numbers.
  * @param size_t pool_size
  *   The number of entries in the pool.
  * @param size_t sample_size
  *   The number of entries to draw, at most pool_size.
  *
  * @return int
- *   0 on success; 1 for a NULL generator or pool, or a sample larger than the
- *   pool. Nothing changes then.
+ *   0 on success. 1 for a NULL argument, for a sample larger than the pool, and for a pool
+ *   that is larger than any memory. Nothing changes then, not even the generator.
  */
 int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size);
 
 /**
- * Draw several different entries from a pool, each with a chance by its weight.
+ * Draw several entries of a pool, each with a chance by its weight.
  *
- * It is prng_sample() for entries that aren't equally likely. The pool holds indexes
- * into the weights. Afterwards its first sample_size entries are the sample, in the
- * order in which they were drawn, and the rest of the pool is behind them. An entry
- * is drawn with the chance weight / sum, where the sum is that of the entries that
- * aren't drawn yet: the Plackett-Luce model. Only the ratio of two weights counts,
- * and an entry with the weight 0 is never drawn.
+ * Afterwards the first sample_size entries of the pool are the sample, in the order in which
+ * they were drawn, and the rest is behind them. No entry is drawn twice. An entry is drawn
+ * with the chance weight / sum, where the sum is that of the entries that aren't drawn yet:
+ * the Plackett-Luce model. An entry with the weight 0 is never drawn.
  *
- * For each i from 0, the weights of the entries i to pool_size - 1 are added in the
- * order of the pool, and one prng_next_double() times that sum is the target. The
- * weights are added again in the same order, and the first entry where the sum so far
- * is greater than the target changes places with the entry i. When rounding leaves
- * none, it is the last entry with a weight above 0. So a sample uses exactly
- * sample_size calls of prng_next_double(), the same seed always gives the same
- * sample, and each entry of the sample costs two walks through the rest of the pool.
+ * For each draw, the weights of the entries that are left are added in their order, and one
+ * prng_next_double() times that sum is the target. The first entry where the sum so far is
+ * above the target is drawn. When rounding leaves none, it is the last entry with a weight
+ * above 0. So each draw costs two walks through the entries that are left.
  *
- * To change the weights between two draws, draw one entry with each call, and give
- * pool + 1 and pool_size - 1 for the next one. With the same weights, that gives the
- * same entries as one call for all of them.
- *
- * @see https://doi.org/10.2307/2346567
- *   R. L. Plackett, "The Analysis of Permutations", 1975.
+ * To change the weights between two draws, draw one entry with each call. Before the next
+ * call, let entries point to the entry behind it, and make entry_count smaller by one. With
+ * the same weights, that gives the same entries as one call for all of them.
  *
  * @param struct prng *prng
  *   The generator.
- * @param const double *weights
- *   The weights: 0 or more, and finite. Their sum has to be finite too.
- * @param size_t *pool
- *   The entries to draw from. The caller fills it with indexes into the weights.
- * @param size_t pool_size
- *   The number of entries in the pool.
+ * @param const struct prng_weighted_pool *pool
+ *   The pool. Its entries change places, and its fields stay.
  * @param size_t sample_size
  *   The number of entries to draw, at most as many as have a weight above 0.
  *
  * @return int
- *   0 on success. 1 for a NULL argument, a sample that is too large, and an entry
- *   whose weight is negative, infinite or not a number, or when the sum of the weights
- *   is too large for a double. Nothing changes then, not even the generator.
+ *   0 on success. 1 for a NULL argument or array, for an entry that isn't an index into the
+ *   weights, for a weight of an entry that is negative, infinite or not a number, for weights
+ *   whose sum is too large for a double, for a sample that is too large, and for an array
+ *   that is larger than any memory. Nothing changes then, not even the generator.
  */
-int prng_sample_weighted(struct prng *prng, const double *weights, size_t *pool, size_t pool_size, size_t sample_size);
+int prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size);
 
 /**
- * Shuffle an array of any type in place: the Fisher-Yates shuffle, Algorithm P
- * in section 3.4.2 of volume 2 of Knuth's The Art of Computer Programming.
+ * Shuffle an array of any type: Algorithm P in section 3.4.2 of volume 2 of Knuth's The Art
+ * of Computer Programming, the Fisher-Yates shuffle.
  *
- * For i from count down to 2, prng_next_below(prng, i) picks one of the first
- * i entries, and it changes places with entry i - 1. So a shuffle of count
- * entries makes exactly count - 1 calls of prng_next_below(), with count,
- * count - 1, ..., 2, and an array with 0 or 1 entries takes nothing from the
- * generator. Every order is equally likely, and the same seed always gives
- * the same order. For more than 57 entries, not every order can come up,
- * because there are more orders than states of the generator. Two entries
- * change places in blocks of 32 bytes, so no memory is allocated.
+ * For i from count down to 2, the entry prng_next_below(prng, i) changes places with the
+ * entry i - 1. So an array with 0 or 1 entries takes nothing from the generator. A shuffle
+ * needs no memory, however large an entry is.
+ *
+ * Every order has the same chance, as long as there are enough seeds. A generator has 2^64
+ * of them, so right after a seed not every order of more than 20 entries can come up. In
+ * all, a generator has 2^256 - 1 states, which is enough for the orders of 57 entries.
  *
  * @param struct prng *prng
  *   The generator.
  * @param void *items
- *   The array to shuffle: count entries of item_size bytes each, in
- *   count * item_size contiguous bytes.
+ *   The array.
  * @param size_t count
  *   The number of entries in the array.
  * @param size_t item_size
- *   The size of one entry, in bytes.
+ *   The size of an entry in bytes. It comes after the count, as in qsort().
  *
  * @return int
- *   0 on success; 1 for a NULL generator or array, or an item_size of 0.
- *   Nothing changes then, not even the generator.
+ *   0 on success. 1 for a NULL argument, for an item_size of 0, and for an array that is
+ *   larger than any memory. Nothing changes then, not even the generator.
  */
 int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size);
 
 /**
- * A stream's seed: SplitMix64's output step.
+ * Give the seed of a stream: output number index of SplitMix64, counted from 0.
  *
- * Formula: mix(seed + (index + 1) * 0x9E3779B97F4A7C15), SplitMix64's output
- * number index from seed, counting from 0. Any thread can compute it, so
- * parallel streams are seeded from one seed without sharing state.
+ * Every thread can calculate it, so many streams get their seeds from one, and share
+ * nothing. The formula is mix(seed + (index + 1) * 0x9E3779B97F4A7C15).
  *
  * @param uint64_t seed
- *   The stream's seed; stream i of a seed s is child i of s.
+ *   The seed that all streams have in common.
  * @param uint64_t index
- *   The stream's index, counting from 0.
+ *   The number of the stream, counted from 0.
  *
  * @return uint64_t
- *   The seed for that stream.
+ *   The seed of the stream.
  */
 uint64_t prng_child_seed(uint64_t seed, uint64_t index);
 
