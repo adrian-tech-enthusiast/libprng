@@ -7,7 +7,7 @@
 #define NEXT_OUTPUT_H
 
 #include <stdint.h>
-#include "../src/prng_state.h"
+#include "../src/generator.h"
 
 /**
  * Write a state that gives a certain output next.

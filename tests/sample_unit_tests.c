@@ -110,7 +110,7 @@ static int check_known_sample(const struct known_sample *known) {
   uint64_t output = prng_next(prng);
   prng_destroy(prng);
   int is_same = are_same_entries(pool, known->expected, known->sample_size);
-  return unit_test_report(known->name, status == 0 && is_same && output == known->next_output, "the sample is the known one");
+  return unit_test_report(known->name, status == 0 && is_same != 0 && output == known->next_output, "the sample is the known one");
 }
 
 /**
@@ -149,7 +149,7 @@ static int check_pool_stays_whole(void) {
   for (size_t sample_size = 0; sample_size <= WHOLE_POOL; sample_size++) {
     int status = prng_sample(prng, pool, WHOLE_POOL, sample_size);
     int is_whole = is_pool_whole(pool, WHOLE_POOL);
-    failed_count += (status == 0 && is_whole) ? 0 : 1;
+    failed_count += (status == 0 && is_whole != 0) ? 0 : 1;
   }
   prng_destroy(prng);
   return unit_test_report("prng_sample()", failed_count == 0, "the pool still holds each entry once");

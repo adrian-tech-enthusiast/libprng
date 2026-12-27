@@ -4,7 +4,7 @@
  */
 
 #include <stdint.h>
-#include "../src/prng_state.h"
+#include "../src/generator.h"
 #include "next_output.h"
 
 /**

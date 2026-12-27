@@ -55,7 +55,7 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v1.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.0.0) or later | gives the memory, and lets your program replace where it comes from |
 
 ## Installation
 
@@ -260,7 +260,7 @@ Each function is described in [`include/prng.h`](include/prng.h).
 
 | Function | What it does |
 |---|---|
-| `struct prng *prng_create(uint64_t seed)` | Creates a generator. Gives `NULL` when the memory is missing. |
+| `struct prng* prng_create(uint64_t seed)` | Creates a generator. Gives `NULL` when the memory is missing. |
 | `void prng_destroy(struct prng *prng)` | Frees a generator; `NULL` does nothing. |
 | `int prng_seed(struct prng *prng, uint64_t seed)` | Starts a generator anew, without any memory, and returns 0. Returns 1 without a generator. |
 | `uint64_t prng_next(struct prng *prng)` | Draws a number of 64 bits. Gives 0 without a generator. |
@@ -288,6 +288,24 @@ The known answers: for seed 0, the first five raw outputs are `99ec5f36cb75f2b4`
 `bf6e1f784956452a`, `1a5f849d4933e6e0`, `6aa594f1262d2d2c` and `bba5ad4a1f842e59`; for seed 42, they
 are `15780b2e0c2ec716`, `6104d9866d113a7e`, `ae17533239e499a1`, `ecb8ad4703b360a1` and
 `fde6dc7fe2ec5e64`.
+
+## How it is built
+
+| File | What it does |
+|---|---|
+| `seed.c` | makes the seed of each stream from one seed, with SplitMix64 |
+| `generator.c` | creates a generator and seeds it, and draws a number of 64 bits, a `double`, or a whole number below a limit, with xoshiro256\*\* |
+| `array.c` | says whether an array of a size can exist, and exchanges two entries of a pool |
+| `sample.c` | draws entries of a pool, each one with the same chance |
+| `weighted_sample.c` | draws entries of a pool, each one with a chance by its weight |
+| `shuffle.c` | shuffles an array of any type |
+
+A file calls only those above it. `generator.h` says what a generator holds.
+
+**The way of a sample:** `prng_sample()` asks `array.c` whether the pool can exist. For each entry
+of the sample, `generator.c` draws a whole number below the number of entries that are left, and
+`array.c` exchanges the drawn entry with the first of them. The state of the generator came from
+`seed.c`, when your program created it or seeded it.
 
 ## From version 2 to version 3
 

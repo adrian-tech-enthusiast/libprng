@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
-#include "../src/prng_state.h"
+#include "../src/generator.h"
 #include "refusal_unit_tests.h"
 
 /**
@@ -199,7 +199,7 @@ static int check_unchanged(const char *name, int status, const struct prng *prng
   int state_difference = memcmp(prng, &untouched, sizeof(untouched));
   int entry_difference = memcmp(entries, expected, ENTRY_COUNT * sizeof(*entries));
   int is_unchanged = failed == 0 && state_difference == 0 && entry_difference == 0;
-  return unit_test_report(name, status == 1 && is_unchanged, "it is refused, and nothing changes");
+  return unit_test_report(name, status == 1 && is_unchanged != 0, "it is refused, and nothing changes");
 }
 
 /**
@@ -371,7 +371,7 @@ static int check_number_without_generator(void) {
   int failures = unit_test_report("prng_next()", output == 0, "it gives 0 without a generator");
   double number = prng_next_double(NULL);
   int is_missing = isnan(number);
-  failures += unit_test_report("prng_next_double()", is_missing, "it gives NAN without a generator");
+  failures += unit_test_report("prng_next_double()", is_missing != 0, "it gives NAN without a generator");
   uint64_t drawn = prng_next_below(NULL, 6);
   return failures + unit_test_report("prng_next_below()", drawn == PRNG_NO_NUMBER, "it has no number without a generator");
 }

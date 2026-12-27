@@ -11,7 +11,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <test.h>
-#include "../src/prng_state.h"
+#include "../src/generator.h"
 #include "draw_unit_tests.h"
 #include "next_output.h"
 
@@ -209,7 +209,7 @@ static int check_edge(const struct edge_case *edge) {
   expected = prng_next_below(&twin, edge->limit);
   drawn = prng_next_below(&prng, edge->limit);
   int is_right = rejected == edge->rejected_count - 1 && drawn == expected;
-  return failures + unit_test_report(edge->name, is_right, "the last output before the edge is rejected");
+  return failures + unit_test_report(edge->name, is_right != 0, "the last output before the edge is rejected");
 }
 
 /**

@@ -14,7 +14,7 @@
 #include <string.h>
 #include <test.h>
 #include "../include/prng.h"
-#include "../src/prng_state.h"
+#include "../src/generator.h"
 #include "entries.h"
 #include "frequency.h"
 #include "next_output.h"
@@ -155,7 +155,7 @@ static const struct known_weighted_sample known_samples[] = {
   {"weights from 1e300 to the smallest double", 3, distant_weights, 4, 4, 4, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x6cb24c8fb224980a)},
   {"weights whose sum is close to the largest double", 5, large_weights, 3, 3, 3, {0, 1, 2}, {0, 1, 2}, UINT64_C(0xd2511e20de933bc5)},
   {"none of 4", 42, small_weights, 4, 4, 0, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x15780b2e0c2ec716)},
-  {"none of an empty pool", 42, small_weights, 4, 0, 0, {0}, {0}, UINT64_C(0x15780b2e0c2ec716)},
+  {"none of an empty pool that has weights", 42, small_weights, 4, 0, 0, {0}, {0}, UINT64_C(0x15780b2e0c2ec716)},
 };
 
 /**
@@ -176,7 +176,7 @@ static int check_known_sample(const struct known_weighted_sample *known) {
   uint64_t output = prng_next(prng);
   prng_destroy(prng);
   int is_same = are_same_entries(entries, known->expected, LARGEST_POOL);
-  return unit_test_report(known->name, status == 0 && is_same && output == known->next_output, "the sample is the known one");
+  return unit_test_report(known->name, status == 0 && is_same != 0 && output == known->next_output, "the sample is the known one");
 }
 
 /**
@@ -345,7 +345,7 @@ static int check_index_twice(void) {
   int status = prng_sample_weighted(prng, &pool, 2);
   prng_destroy(prng);
   int is_twice = entries[0] == 1 && entries[1] == 1;
-  return unit_test_report("prng_sample_weighted()", status == 0 && is_twice, "an index that stands in the pool twice is drawn twice");
+  return unit_test_report("prng_sample_weighted()", status == 0 && is_twice != 0, "an index that stands in the pool twice is drawn twice");
 }
 
 /**
@@ -373,7 +373,7 @@ static int check_single_draws(void) {
   }
   prng_destroy(prng);
   int is_same = are_same_entries(entries, expected, LARGEST_POOL);
-  return unit_test_report("prng_sample_weighted()", status == 0 && is_same, "three calls for one entry give the same as one call for three");
+  return unit_test_report("prng_sample_weighted()", status == 0 && is_same != 0, "three calls for one entry give the same as one call for three");
 }
 
 /** {@inheritdoc} */
