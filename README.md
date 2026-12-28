@@ -103,10 +103,10 @@ It makes a generator, draws from it, and derives the seed of a second stream:
 
 ```c
 #include <inttypes.h>
-#include <prng.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <prng.h>
 
 int main(void) {
   // A generator seeded with 42; any 64-bit seed works.
@@ -148,9 +148,9 @@ stream 1 seed: 28efe333b266f103
 It draws 5 of 10 participants. They get the new treatment, and the others get the usual one:
 
 ```c
-#include <prng.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <prng.h>
 
 int main(void) {
   // The pool holds the numbers of the participants.
@@ -193,9 +193,9 @@ A player picks two of four songs. A song with the weight 4 comes first four time
 with the weight 1:
 
 ```c
-#include <prng.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <prng.h>
 
 int main(void) {
   const char *songs[] = {"Morning", "Harbor", "Lanterns", "Rain"};
@@ -203,7 +203,12 @@ int main(void) {
 
   // The pool: four weights, and four entries that are indexes into them.
   size_t entries[] = {0, 1, 2, 3};
-  struct prng_weighted_pool pool = {weights, 4, entries, 4};
+  struct prng_weighted_pool pool = {
+    .weights = weights,
+    .weight_count = 4,
+    .entries = entries,
+    .entry_count = 4,
+  };
 
   struct prng *prng = prng_create(42);
   int status = prng_sample_weighted(prng, &pool, 2);
@@ -233,9 +238,9 @@ It prints `The songs are Morning and Lanterns.`
 It shuffles an array of names, and any other entry size works the same way:
 
 ```c
-#include <prng.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <prng.h>
 
 int main(void) {
   const char *names[] = {"Ana", "Ben", "Carla", "Dario"};
