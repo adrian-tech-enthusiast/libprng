@@ -47,6 +47,7 @@ static const double good_weights[ENTRY_COUNT] = {1.0, 2.0, 3.0};
  * A pool that prng_sample() has to refuse.
  */
 struct refused_sample {
+
   /**
    * What is wrong, for the line of the check.
    *
@@ -83,6 +84,7 @@ static const struct refused_sample refused_samples[] = {
  * An array that prng_shuffle() has to refuse.
  */
 struct refused_shuffle {
+
   /**
    * What is wrong, for the line of the check.
    *
@@ -120,6 +122,7 @@ static const struct refused_shuffle refused_shuffles[] = {
  * Weights and a sample that prng_sample_weighted() has to refuse.
  */
 struct refused_weights {
+
   /**
    * What is wrong, for the line of the check.
    *
@@ -161,6 +164,7 @@ static const struct refused_weights refused_weights[] = {
  * A pool that prng_sample_weighted() has to refuse, whatever its weights are.
  */
 struct refused_pool {
+
   /**
    * What is wrong, for the line of the check.
    *

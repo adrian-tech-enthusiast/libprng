@@ -21,6 +21,7 @@
  * A generator between two numbers.
  */
 struct prng {
+
   /**
    * The state, which is s in figure 4 of the paper. It is never four zeros.
    *

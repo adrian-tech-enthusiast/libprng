@@ -45,6 +45,7 @@
  * One known order.
  */
 struct known_order {
+
   /**
    * What the case is, for the line of the check.
    *

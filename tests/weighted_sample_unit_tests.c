@@ -75,6 +75,7 @@ static const double partly_wrong_weights[] = {1.0, -1.0, 2.0, 3.0};
  * One known sample.
  */
 struct known_weighted_sample {
+
   /**
    * What the case is, for the line of the check.
    *
@@ -252,6 +253,7 @@ static int check_smallest_weight(void) {
  * Two equal weights, and how often the first one is drawn.
  */
 struct small_sum_case {
+
   /**
    * What the case is, for the line of the check.
    *
