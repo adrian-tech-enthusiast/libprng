@@ -3,11 +3,17 @@
  * @brief Draw entries of a pool, none of them twice, each one with a chance by its weight.
  */
 
-#include <math.h>
+#include <float.h>
 #include <stddef.h>
 #include <num.h>
 #include "../include/prng.h"
 #include "array.h"
+
+/**
+ * The most that the weights of a pool may add up to. Each draw adds them in another order,
+ * which rounds in another way, and up to this half no order gives an infinite sum.
+ */
+#define LARGEST_SUM (DBL_MAX / 2)
 
 /**
  * Tell whether a pool has both of its arrays.
@@ -29,27 +35,9 @@ static int weighted_pool_has_arrays(const struct prng_weighted_pool *pool) {
 }
 
 /**
- * Look up the weight of an entry that nobody has checked yet.
- *
- * @param const struct prng_weighted_pool *pool
- *   The pool, with both of its arrays.
- * @param size_t position
- *   The position of the entry in the pool.
- *
- * @return double
- *   The weight. NAN for an entry that isn't an index into the weights.
- */
-static double weighted_pool_look_up(const struct prng_weighted_pool *pool, size_t position) {
-  size_t entry = pool->entries[position];
-  if (entry >= pool->weight_count) {
-    return NAN;
-  }
-  return pool->weights[entry];
-}
-
-/**
- * Tell whether a pool can give a sample: each of its weights is finite and not negative,
- * their sum is finite, and enough of them are above 0.
+ * Tell whether a pool can give a sample: each of its entries is an index into the weights,
+ * each of their weights is finite and not negative, the sum isn't too large, and enough of
+ * them are above 0.
  *
  * @param const struct prng_weighted_pool *pool
  *   The pool, with both of its arrays.
@@ -63,16 +51,18 @@ static int weighted_pool_can_give(const struct prng_weighted_pool *pool, size_t 
   double sum = 0.0;
   size_t drawable_count = 0;
   for (size_t i = 0; i < pool->entry_count; i++) {
-    double weight = weighted_pool_look_up(pool, i);
+    size_t entry = pool->entries[i];
+    if (entry >= pool->weight_count) {
+      return 0;
+    }
+    double weight = pool->weights[entry];
     if (!num_is_finite_non_negative(weight)) {
       return 0;
     }
     sum += weight;
-    if (weight > 0.0) {
-      drawable_count++;
-    }
+    drawable_count += (weight > 0.0) ? 1 : 0;
   }
-  return isfinite(sum) && sample_size <= drawable_count;
+  return sum <= LARGEST_SUM && sample_size <= drawable_count;
 }
 
 /**
@@ -126,12 +116,12 @@ static size_t weighted_pool_find(const struct prng_weighted_pool *pool, double t
  * Draw an entry by its weight, and take it out of the pool: it changes places with the
  * first one, and the pool begins behind it then.
  *
- * @param struct prng_weighted_pool *pool
- *   The pool, with at least one weight above 0.
  * @param struct prng *prng
  *   The generator.
+ * @param struct prng_weighted_pool *pool
+ *   The pool, with at least one weight above 0.
  */
-static void weighted_pool_draw(struct prng_weighted_pool *pool, struct prng *prng) {
+static void weighted_pool_draw(struct prng *prng, struct prng_weighted_pool *pool) {
   double sum = weighted_pool_sum(pool);
   double uniform = prng_next_double(prng);
   double target = uniform * sum;
@@ -151,7 +141,7 @@ int prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *poo
   }
   struct prng_weighted_pool rest = *pool;
   for (size_t i = 0; i < sample_size; i++) {
-    weighted_pool_draw(&rest, prng);
+    weighted_pool_draw(prng, &rest);
   }
   return 0;
 }

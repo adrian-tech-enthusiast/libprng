@@ -2,8 +2,7 @@
  * @file sample_unit_tests.c
  * @brief The unit tests of prng_sample().
  *
- * The known samples come from a second program, written in Python from the published
- * algorithms alone.
+ * generator_unit_tests.c says where the known samples come from.
  */
 
 #include <stddef.h>
@@ -96,7 +95,28 @@ static const struct known_sample known_samples[] = {
 };
 
 /**
- * Check one known sample, and how many outputs it takes.
+ * Make the pool that a known sample leaves behind: the numbers from 0 on, where each drawn
+ * entry has changed places with the first one that was left.
+ *
+ * @param const struct known_sample *known
+ *   The sample.
+ * @param size_t *pool_out
+ *   Receives LARGEST_POOL entries. Those behind the pool stay as they were.
+ */
+static void make_expected_pool(const struct known_sample *known, size_t *pool_out) {
+  fill_entries(pool_out, LARGEST_POOL);
+  for (size_t i = 0; i < known->sample_size; i++) {
+    size_t place = i;
+    while (place + 1 < known->pool_size && pool_out[place] != known->expected[i]) {
+      place++;
+    }
+    pool_out[place] = pool_out[i];
+    pool_out[i] = known->expected[i];
+  }
+}
+
+/**
+ * Check one known sample, the entries behind it, and how many outputs it takes.
  *
  * @param const struct known_sample *known
  *   The sample.
@@ -111,8 +131,10 @@ static int check_known_sample(const struct known_sample *known) {
   int status = prng_sample(prng, pool, known->pool_size, known->sample_size);
   uint64_t output = prng_next(prng);
   prng_destroy(prng);
-  int difference = memcmp(pool, known->expected, known->sample_size * sizeof(pool[0]));
-  return unit_test_report(known->name, status == 0 && difference == 0 && output == known->next_output, "the sample is the known one");
+  size_t expected[LARGEST_POOL];
+  make_expected_pool(known, expected);
+  int difference = memcmp(pool, expected, sizeof(pool));
+  return unit_test_report(known->name, status == 0 && difference == 0 && output == known->next_output, "the sample is the known one, and the others are behind it");
 }
 
 /**

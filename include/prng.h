@@ -49,8 +49,8 @@ struct prng;
 struct prng_weighted_pool {
 
   /**
-   * The weights: finite, and 0 or more. Only their ratio counts, but for a sum below
-   * DBL_MIN: prng_sample_weighted() says what happens then.
+   * The weights: finite, and 0 or more. Only the ratio of two weights counts, as long as the
+   * sum is from DBL_MIN to DBL_MAX / 2: prng_sample_weighted() says what happens outside.
    *
    * @var const double *weights.
    */
@@ -157,15 +157,20 @@ double prng_next_double(struct prng *prng);
 uint64_t prng_next_below(struct prng *prng, uint64_t limit);
 
 /**
- * Draw several entries of a pool, each of the others with the same chance.
+ * Draw several entries of a pool. Each draw takes one of the entries that are left, and all
+ * of these have the same chance.
  *
  * Afterwards the first sample_size entries of the pool are the sample, in the order in which
- * they were drawn, and the rest is behind them. No entry is drawn twice. A sample as large
- * as the pool is a shuffle.
+ * they were drawn, and the rest is behind them. No entry is drawn twice.
  *
  * For each i from 0, the entry i changes places with the entry
  * i + prng_next_below(prng, pool_size - i). It is Durstenfeld's algorithm 235, but from the
  * first entry on.
+ *
+ * A sample as large as the pool is a shuffle, but prng_shuffle() gives another order for the
+ * same seed. This function draws from the front, so that it can stop when the sample is full,
+ * and its entries are of the type size_t. prng_shuffle() draws from the end, and takes
+ * entries of any size.
  *
  * With truly random outputs, every ordered sample would have the same chance. A generator
  * has 2^64 seeds, so right after a seed not every ordered sample of 10 out of 100 entries
@@ -190,21 +195,29 @@ int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample
  * Draw several entries of a pool, each with a chance by its weight.
  *
  * Afterwards the first sample_size entries of the pool are the sample, in the order in which
- * they were drawn, and the rest is behind them. No entry is drawn twice. But an index that
- * stands in the pool twice makes two entries, so it can be drawn twice. An entry is drawn
- * with the chance weight / sum, where the sum is that of the entries that aren't drawn yet:
- * the Plackett-Luce model. An entry with the weight 0 is never drawn.
+ * they were drawn, and the rest is behind them. An entry is a place in the pool, and none is
+ * drawn twice. When the same index stands at two places, it is two entries, and both can be
+ * drawn. An entry is drawn with the chance weight / sum, where the sum is that of the entries
+ * that aren't drawn yet: the Plackett-Luce model. An entry with the weight 0 is never drawn.
  *
  * For each draw, the weights of the entries that are left are added in their order, and one
  * prng_next_double() times that sum is the target. The first entry where the sum so far is
  * above the target is drawn. When rounding leaves none, it is the last entry with a weight
  * above 0. So each draw costs two walks through the entries that are left.
  *
+ * The sums are rounded, so a chance is right to about 2^-53 for each weight that is added. A
+ * weight that is lost in the sum of those before it has no chance until they are drawn: with
+ * the weights 1 and 1e-300, the second entry never comes first.
+ *
  * Such a chance needs a sum of at least DBL_MIN, the smallest double that has all its bits.
  * Below it, the target has only a few values, and the chances become coarse: of two weights
  * that are the smallest double of all, the first one is drawn in a quarter of the calls, and
  * not in half of them. Multiply all weights by the same large number then, such as 1e300. A
  * weight that is left alone is drawn, however small it is.
+ *
+ * The sum may be at most DBL_MAX / 2, because each draw adds the weights in another order,
+ * and rounds in another way. Above this half, one of these sums could be infinite. Divide all
+ * weights by the same number then, such as 1e300.
  *
  * To change the weights between two draws, draw one entry with each call. Before the next
  * call, let entries point to the entry behind it, and make entry_count smaller by one. With
@@ -219,9 +232,9 @@ int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample
  *
  * @return int
  *   0 on success. 1 for a NULL argument or array, for an entry that isn't an index into the
- *   weights, for a weight of an entry that is negative, infinite or not a number, for weights
- *   whose sum is too large for a double, for a sample that is too large, and for an array
- *   that is larger than any memory. Nothing changes then, not even the generator.
+ *   weights, for a weight of an entry that is negative, infinite or not a number, for entries
+ *   whose weights have a sum above DBL_MAX / 2, for a sample that is too large, and for an
+ *   array that is larger than any memory. Nothing changes then, not even the generator.
  */
 int prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size);
 
@@ -232,6 +245,9 @@ int prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *poo
  * For i from count down to 2, the entry prng_next_below(prng, i) changes places with the
  * entry i - 1. So an array with 0 or 1 entries takes nothing from the generator. A shuffle
  * needs no memory, however large an entry is.
+ *
+ * prng_sample() shuffles too, when the sample is as large as the pool. But it draws from the
+ * front, so the two give different orders for the same seed.
  *
  * With truly random outputs, every order would have the same chance. A generator has 2^64
  * seeds, so right after a seed not every order of more than 20 entries can come up. In all,

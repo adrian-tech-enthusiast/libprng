@@ -2,9 +2,8 @@
  * @file weighted_sample_unit_tests.c
  * @brief The unit tests of prng_sample_weighted().
  *
- * The known samples come from a second program, written in Python from the published
- * algorithms alone. No seed is known that gives the largest output, so one test writes the
- * state that gives it, with the header of `src/`.
+ * generator_unit_tests.c says where the known samples come from. No seed is known that gives
+ * the largest output, so one test writes the state that gives it, with the header of `src/`.
  */
 
 #include <float.h>
@@ -57,9 +56,9 @@ static const double mixed_weights[LARGEST_POOL] = {1.0 / 3.0, 0.1, 0.2, 0.7, 1.0
 static const double distant_weights[] = {1e300, 1.0, 1e-300, DBL_TRUE_MIN};
 
 /**
- * Weights whose sum is close to the largest double.
+ * Weights whose sum is the largest one that is allowed, DBL_MAX / 2.
  */
-static const double large_weights[] = {8e307, 4e307, 2e307};
+static const double large_weights[] = {DBL_MAX / 4.0, DBL_MAX / 8.0, DBL_MAX / 8.0};
 
 /**
  * Two weights with zeros around them.
@@ -154,7 +153,7 @@ static const struct known_weighted_sample known_samples[] = {
   {"both weights between zeros", 11, weights_with_zeros, 5, 5, 2, {0, 1, 2, 3, 4}, {1, 3, 2, 0, 4}, UINT64_C(0x3ec96828463614ad)},
   {"both weights between zeros, the last one first", 0, weights_with_zeros, 5, 5, 2, {0, 1, 2, 3, 4}, {3, 1, 2, 0, 4}, UINT64_C(0x1a5f849d4933e6e0)},
   {"weights from 1e300 to the smallest double", 3, distant_weights, 4, 4, 4, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x6cb24c8fb224980a)},
-  {"weights whose sum is close to the largest double", 5, large_weights, 3, 3, 3, {0, 1, 2}, {0, 1, 2}, UINT64_C(0xd2511e20de933bc5)},
+  {"weights whose sum is the largest one", 5, large_weights, 3, 3, 3, {0, 1, 2}, {0, 2, 1}, UINT64_C(0xd2511e20de933bc5)},
   {"none of 4", 42, small_weights, 4, 4, 0, {0, 1, 2, 3}, {0, 1, 2, 3}, UINT64_C(0x15780b2e0c2ec716)},
   {"none of an empty pool that has weights", 42, small_weights, 4, 0, 0, {0}, {0}, UINT64_C(0x15780b2e0c2ec716)},
 };
@@ -171,7 +170,7 @@ static const struct known_weighted_sample known_samples[] = {
 static int check_known_sample(const struct known_weighted_sample *known) {
   size_t entries[LARGEST_POOL];
   memcpy(entries, known->entries, sizeof(entries));
-  struct prng_weighted_pool pool = {known->weights, known->weight_count, entries, known->pool_size};
+  struct prng_weighted_pool pool = {.weights = known->weights, .weight_count = known->weight_count, .entries = entries, .entry_count = known->pool_size};
   struct prng *prng = prng_create(known->seed);
   int status = prng_sample_weighted(prng, &pool, known->sample_size);
   uint64_t output = prng_next(prng);
@@ -214,7 +213,7 @@ static int check_pairs(void) {
   for (long i = 0; i < PAIR_TRIALS; i++) {
     size_t entries[PAIR_POOL];
     fill_entries(entries, PAIR_POOL);
-    struct prng_weighted_pool pool = {small_weights, PAIR_POOL, entries, PAIR_POOL};
+    struct prng_weighted_pool pool = {.weights = small_weights, .weight_count = PAIR_POOL, .entries = entries, .entry_count = PAIR_POOL};
     status += prng_sample_weighted(prng, &pool, 2);
     counts[entries[0] * PAIR_POOL + entries[1]]++;
   }
@@ -241,7 +240,7 @@ static int check_smallest_weight(void) {
   int wrong_count = 0;
   for (int i = 0; i < SMALLEST_TRIALS; i++) {
     size_t entries[] = {0, 1, 2};
-    struct prng_weighted_pool pool = {weights, 3, entries, 3};
+    struct prng_weighted_pool pool = {.weights = weights, .weight_count = 3, .entries = entries, .entry_count = 3};
     int status = prng_sample_weighted(prng, &pool, 1);
     wrong_count += (status == 0 && entries[0] == 1) ? 0 : 1;
   }
@@ -303,7 +302,7 @@ static int check_small_sum(const struct small_sum_case *small_sum) {
   int status = 0;
   for (long i = 0; i < SMALL_SUM_TRIALS; i++) {
     size_t entries[] = {0, 1};
-    struct prng_weighted_pool pool = {weights, 2, entries, 2};
+    struct prng_weighted_pool pool = {.weights = weights, .weight_count = 2, .entries = entries, .entry_count = 2};
     status += prng_sample_weighted(prng, &pool, 1);
     counts[entries[0]]++;
   }
@@ -325,7 +324,7 @@ static int check_small_sum(const struct small_sum_case *small_sum) {
 static int check_order_of_sum(void) {
   const double weights[] = {1.0, 0x1p-53, 0x1p-53, 0x1p-53, 0x1p-53, 0x1p-53, 0x1p-53, 0x1p-53, 0x1p-53};
   size_t entries[] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
-  struct prng_weighted_pool pool = {weights, 9, entries, 9};
+  struct prng_weighted_pool pool = {.weights = weights, .weight_count = 9, .entries = entries, .entry_count = 9};
   struct prng prng;
   set_next_output(&prng, UINT64_MAX);
   int status = prng_sample_weighted(&prng, &pool, 1);
@@ -342,7 +341,7 @@ static int check_index_twice(void) {
   // The entry 0 has the weight 0, so only the index 1 can be drawn.
   const double weights[] = {0.0, 1.0};
   size_t entries[] = {1, 0, 1};
-  struct prng_weighted_pool pool = {weights, 2, entries, 3};
+  struct prng_weighted_pool pool = {.weights = weights, .weight_count = 2, .entries = entries, .entry_count = 3};
   struct prng *prng = prng_create(23);
   int status = prng_sample_weighted(prng, &pool, 2);
   prng_destroy(prng);
@@ -360,13 +359,13 @@ static int check_index_twice(void) {
 static int check_single_draws(void) {
   size_t expected[LARGEST_POOL];
   fill_entries(expected, LARGEST_POOL);
-  struct prng_weighted_pool whole = {mixed_weights, LARGEST_POOL, expected, LARGEST_POOL};
+  struct prng_weighted_pool whole = {.weights = mixed_weights, .weight_count = LARGEST_POOL, .entries = expected, .entry_count = LARGEST_POOL};
   struct prng *prng = prng_create(17);
   int status = prng_sample_weighted(prng, &whole, 3);
 
   size_t entries[LARGEST_POOL];
   fill_entries(entries, LARGEST_POOL);
-  struct prng_weighted_pool rest = {mixed_weights, LARGEST_POOL, entries, LARGEST_POOL};
+  struct prng_weighted_pool rest = {.weights = mixed_weights, .weight_count = LARGEST_POOL, .entries = entries, .entry_count = LARGEST_POOL};
   status += prng_seed(prng, 17);
   for (int i = 0; i < 3; i++) {
     status += prng_sample_weighted(prng, &rest, 1);

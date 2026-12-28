@@ -3,8 +3,8 @@
  * @brief The unit tests of prng_next_double() and prng_next_below().
  *
  * No seed is known that gives an output at the exact edge of a rule. So some of these tests
- * write the state that gives it, with the header of `src/`. The known draws come from a
- * second program, written in Python from the published algorithms alone.
+ * write the state that gives it, with the header of `src/`. generator_unit_tests.c says where
+ * the known draws come from.
  */
 
 #include <stddef.h>
@@ -135,12 +135,54 @@ struct known_draws {
  * the limit of 1, none is taken.
  */
 static const struct known_draws known_limits[] = {
-  {"draws below 1", 1, {0, 0, 0, 0, 0}, UINT64_C(0x15780b2e0c2ec716)},
-  {"draws below 2", 2, {0, 0, 1, 1, 0}, UINT64_C(0xc50da53101795238)},
-  {"draws below 6", 6, {0, 0, 5, 5, 4}, UINT64_C(0xc50da53101795238)},
-  {"draws below 1000", 1000, {742, 102, 9, 193, 476}, UINT64_C(0xc50da53101795238)},
-  {"draws below 2^63 + 1", (UINT64_C(1) << 63) + 1, {UINT64_C(3321214725393783200), UINT64_C(7834202072327348384), UINT64_C(9072180941210541667), UINT64_C(4975814793210974775), UINT64_C(4044606872079424945)}, UINT64_C(0xd99a2743ebe60087)},
-  {"draws below the largest limit", UINT64_MAX, {UINT64_C(1546998764402558742), UINT64_C(6990951692964543102), UINT64_C(12544586762248559009), UINT64_C(17057574109182124193), UINT64_C(18295552978065317476)}, UINT64_C(0xc50da53101795238)},
+  {
+    .name = "draws below 1",
+    .limit = 1,
+    .draws = {0, 0, 0, 0, 0},
+    .next_output = UINT64_C(0x15780b2e0c2ec716),
+  },
+  {
+    .name = "draws below 2",
+    .limit = 2,
+    .draws = {0, 0, 1, 1, 0},
+    .next_output = UINT64_C(0xc50da53101795238),
+  },
+  {
+    .name = "draws below 6",
+    .limit = 6,
+    .draws = {0, 0, 5, 5, 4},
+    .next_output = UINT64_C(0xc50da53101795238),
+  },
+  {
+    .name = "draws below 1000",
+    .limit = 1000,
+    .draws = {742, 102, 9, 193, 476},
+    .next_output = UINT64_C(0xc50da53101795238),
+  },
+  {
+    .name = "draws below 2^63 + 1",
+    .limit = (UINT64_C(1) << 63) + 1,
+    .draws = {
+      UINT64_C(3321214725393783200),
+      UINT64_C(7834202072327348384),
+      UINT64_C(9072180941210541667),
+      UINT64_C(4975814793210974775),
+      UINT64_C(4044606872079424945),
+    },
+    .next_output = UINT64_C(0xd99a2743ebe60087),
+  },
+  {
+    .name = "draws below the largest limit",
+    .limit = UINT64_MAX,
+    .draws = {
+      UINT64_C(1546998764402558742),
+      UINT64_C(6990951692964543102),
+      UINT64_C(12544586762248559009),
+      UINT64_C(17057574109182124193),
+      UINT64_C(18295552978065317476),
+    },
+    .next_output = UINT64_C(0xc50da53101795238),
+  },
 };
 
 /**
