@@ -12,11 +12,6 @@
 #include "entries.h"
 
 /**
- * The most rounds of the job below, which is more than its requests.
- */
-#define MOST_ROUNDS 10
-
-/**
  * The number of entries that the job below shuffles.
  */
 #define ENTRY_COUNT 20
@@ -48,14 +43,9 @@ static enum allocator_job_result use_generator(void *context) {
 /** {@inheritdoc} */
 int run_allocation_unit_tests(void) {
   struct allocator_counter *counter = allocator_counter_of_program();
+  const struct allocator_counter_job counted_job = {.run = use_generator, .request_count = 1};
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-  struct allocator_counter_report report = allocator_counter_fail_each(counter, use_generator, NULL, MOST_ROUNDS);
-  int is_right = allocator_counter_describe(&report, 1, text, sizeof(text));
+  int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
   int failures = unit_test_report("a generator and its work", is_right, text);
-
-  // The same, but no request after the failing one is granted.
-  report = allocator_counter_fail_from_each(counter, use_generator, NULL, MOST_ROUNDS);
-  is_right = allocator_counter_describe(&report, 1, text, sizeof(text));
-  failures += unit_test_report("a generator and its work, with no memory after that", is_right, text);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
