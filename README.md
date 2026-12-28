@@ -55,25 +55,25 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.2.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.2.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.2.1](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.2.1) or later | gives the memory, and lets your program replace where it comes from |
 
 The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program that
 uses libprng doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.4.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.4.0) or later | rotates and mixes the bits of a word |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.5.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.5.0) or later | rotates and mixes the bits of a word |
 
 ## Installation
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libprng/releases). These commands install
-version 3.0.2:
+version 3.0.3:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v3.0.2
+   VERSION=v3.0.3
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libprng/releases/download/$VERSION/libprng.so -o /usr/local/lib/libprng.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libprng/$VERSION/include/prng.h -o /usr/local/include/prng.h
    ```
