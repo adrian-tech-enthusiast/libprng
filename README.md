@@ -62,7 +62,7 @@ uses libprng doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | rotates and mixes the bits of a word |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.2.0) or later | rotates and mixes the bits of a word |
 
 ## Installation
 
@@ -198,7 +198,7 @@ with the weight 1:
 #include <stdlib.h>
 
 int main(void) {
-  const char *songs[] = {"Morning", "Harbour", "Lanterns", "Rain"};
+  const char *songs[] = {"Morning", "Harbor", "Lanterns", "Rain"};
   const double weights[] = {1, 2, 3, 4};
 
   // The pool: four weights, and four entries that are indexes into them.
