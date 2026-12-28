@@ -35,7 +35,7 @@ _Static_assert(SIZE_MAX <= UINT64_MAX, "libprng needs a size_t of at most 64 bit
  * @param uint64_t seed
  *   The seed.
  */
-static void prng_fill_state(struct prng *prng, uint64_t seed) {
+static void fill_state(struct prng *prng, uint64_t seed) {
   for (size_t i = 0; i < STATE_WORDS; i++) {
     prng->state[i] = prng_child_seed(seed, i);
   }
@@ -47,7 +47,7 @@ struct prng* prng_create(uint64_t seed) {
   if (prng == NULL) {
     return NULL;
   }
-  prng_fill_state(prng, seed);
+  fill_state(prng, seed);
   return prng;
 }
 
@@ -61,7 +61,7 @@ int prng_seed(struct prng *prng, uint64_t seed) {
   if (prng == NULL) {
     return 1;
   }
-  prng_fill_state(prng, seed);
+  fill_state(prng, seed);
   return 0;
 }
 
@@ -88,7 +88,7 @@ static uint64_t scrambled_word(uint64_t word) {
  * @param struct prng *prng
  *   The generator.
  */
-static void prng_advance(struct prng *prng) {
+static void advance_state(struct prng *prng) {
   uint64_t *state = prng->state;
 
   // The shift needs the second word as it is before the lines below change it.
@@ -109,7 +109,7 @@ uint64_t prng_next(struct prng *prng) {
 
   // The second word gives the output. With the first one, the numbers would be others.
   uint64_t output = scrambled_word(prng->state[1]);
-  prng_advance(prng);
+  advance_state(prng);
   return output;
 }
 
