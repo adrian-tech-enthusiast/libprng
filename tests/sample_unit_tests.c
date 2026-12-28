@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <test.h>
 #include "../include/prng.h"
 #include "entries.h"
@@ -109,8 +110,8 @@ static int check_known_sample(const struct known_sample *known) {
   int status = prng_sample(prng, pool, known->pool_size, known->sample_size);
   uint64_t output = prng_next(prng);
   prng_destroy(prng);
-  int is_same = are_same_entries(pool, known->expected, known->sample_size);
-  return unit_test_report(known->name, status == 0 && is_same != 0 && output == known->next_output, "the sample is the known one");
+  int difference = memcmp(pool, known->expected, known->sample_size * sizeof(pool[0]));
+  return unit_test_report(known->name, status == 0 && difference == 0 && output == known->next_output, "the sample is the known one");
 }
 
 /**

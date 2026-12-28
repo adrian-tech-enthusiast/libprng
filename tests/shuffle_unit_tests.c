@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <test.h>
 #include "../include/prng.h"
 #include "entries.h"
@@ -114,8 +115,8 @@ static int check_known_order(const struct known_order *known) {
   int status = prng_shuffle(prng, entries, known->count, sizeof(*entries));
   uint64_t output = prng_next(prng);
   prng_destroy(prng);
-  int is_same = are_same_entries(entries, known->expected, LARGEST_KNOWN_COUNT);
-  return unit_test_report(known->name, status == 0 && is_same != 0 && output == known->next_output, "the order is the known one");
+  int difference = memcmp(entries, known->expected, LARGEST_KNOWN_COUNT * sizeof(entries[0]));
+  return unit_test_report(known->name, status == 0 && difference == 0 && output == known->next_output, "the order is the known one");
 }
 
 /**

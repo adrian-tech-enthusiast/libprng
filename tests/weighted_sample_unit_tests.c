@@ -175,8 +175,8 @@ static int check_known_sample(const struct known_weighted_sample *known) {
   int status = prng_sample_weighted(prng, &pool, known->sample_size);
   uint64_t output = prng_next(prng);
   prng_destroy(prng);
-  int is_same = are_same_entries(entries, known->expected, LARGEST_POOL);
-  return unit_test_report(known->name, status == 0 && is_same != 0 && output == known->next_output, "the sample is the known one");
+  int difference = memcmp(entries, known->expected, LARGEST_POOL * sizeof(entries[0]));
+  return unit_test_report(known->name, status == 0 && difference == 0 && output == known->next_output, "the sample is the known one");
 }
 
 /**
@@ -372,8 +372,8 @@ static int check_single_draws(void) {
     rest.entry_count--;
   }
   prng_destroy(prng);
-  int is_same = are_same_entries(entries, expected, LARGEST_POOL);
-  return unit_test_report("prng_sample_weighted()", status == 0 && is_same != 0, "three calls for one entry give the same as one call for three");
+  int difference = memcmp(entries, expected, LARGEST_POOL * sizeof(entries[0]));
+  return unit_test_report("prng_sample_weighted()", status == 0 && difference == 0, "three calls for one entry give the same as one call for three");
 }
 
 /** {@inheritdoc} */

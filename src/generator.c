@@ -15,6 +15,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <allocator.h>
+#include <num.h>
 #include "generator.h"
 
 /**
@@ -65,23 +66,6 @@ int prng_seed(struct prng *prng, uint64_t seed) {
 }
 
 /**
- * Rotate a value to the left: rotl(x, k) in the code of the authors.
- *
- * @param uint64_t value
- *   The value.
- * @param unsigned bit_count
- *   By how many bits, from 1 to 63.
- *
- * @return uint64_t
- *   The rotated value.
- */
-static uint64_t rotate_left(uint64_t value, unsigned bit_count) {
-  uint64_t upper_part = value << bit_count;
-  uint64_t lower_part = value >> (64 - bit_count);
-  return upper_part | lower_part;
-}
-
-/**
  * Scramble a word of the state into an output: rotl(s1 * S, R) * T in figure 4 of the
  * paper, with S = 5, R = 7 and T = 9 from its table 3.
  *
@@ -93,7 +77,7 @@ static uint64_t rotate_left(uint64_t value, unsigned bit_count) {
  */
 static uint64_t scrambled_word(uint64_t word) {
   uint64_t product = word * UINT64_C(5);
-  uint64_t rotated = rotate_left(product, 7);
+  uint64_t rotated = num_rotate_left64(product, 7);
   return rotated * UINT64_C(9);
 }
 
@@ -114,7 +98,7 @@ static void prng_advance(struct prng *prng) {
   state[1] ^= state[2];
   state[0] ^= state[3];
   state[2] ^= shifted;
-  state[3] = rotate_left(state[3], 45);
+  state[3] = num_rotate_left64(state[3], 45);
 }
 
 /** {@inheritdoc} */
