@@ -5,21 +5,9 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <num.h>
 #include "../include/prng.h"
 #include "array.h"
-
-/**
- * Tell whether a number is finite, and 0 or more.
- *
- * @param double value
- *   The number.
- *
- * @return int
- *   1 when it is, otherwise 0.
- */
-static int is_finite_non_negative(double value) {
-  return isfinite(value) && value >= 0.0;
-}
 
 /**
  * Tell whether a pool has both of its arrays.
@@ -76,7 +64,7 @@ static int weighted_pool_can_give(const struct prng_weighted_pool *pool, size_t 
   size_t drawable_count = 0;
   for (size_t i = 0; i < pool->entry_count; i++) {
     double weight = weighted_pool_look_up(pool, i);
-    if (!is_finite_non_negative(weight)) {
+    if (!num_is_finite_non_negative(weight)) {
       return 0;
     }
     sum += weight;
