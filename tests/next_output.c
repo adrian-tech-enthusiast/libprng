@@ -4,6 +4,7 @@
  */
 
 #include <stdint.h>
+#include <num.h>
 #include "../src/generator.h"
 #include "next_output.h"
 
@@ -16,7 +17,9 @@
 /** {@inheritdoc} */
 void set_next_output(struct prng *prng, uint64_t output) {
   uint64_t rotated = output * INVERSE_OF_9;
-  uint64_t product = (rotated >> 7) | (rotated << 57);
+
+  // A turn to the right by 7 bits is one to the left by the other 57.
+  uint64_t product = num_rotate_left64(rotated, 57);
   prng->state[0] = 1;
   prng->state[1] = product * INVERSE_OF_5;
   prng->state[2] = 2;

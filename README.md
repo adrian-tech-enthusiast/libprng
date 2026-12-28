@@ -159,6 +159,8 @@ int main(void) {
     participants[i] = i + 1;
   }
 
+  // Without memory there is no generator, and prng_sample() returns 1 then. So one question
+  // about the status is enough.
   struct prng *prng = prng_create(42);
   int status = prng_sample(prng, participants, 10, 5);
   prng_destroy(prng);
@@ -210,6 +212,7 @@ int main(void) {
     .entry_count = 4,
   };
 
+  // Without a generator, prng_sample_weighted() returns 1.
   struct prng *prng = prng_create(42);
   int status = prng_sample_weighted(prng, &pool, 2);
   prng_destroy(prng);
@@ -225,7 +228,8 @@ It prints `The songs are Morning and Lanterns.`
 
 - **Only the ratio of two weights counts:** 10, 20, 30 and 40 mean the same as 1, 2, 3 and 4. For
   that, the sum of the weights that are left has to be at least `DBL_MIN`, about 2.2e-308. If it can
-  be smaller, multiply all weights by the same large number, such as 1e300.
+  be smaller, multiply all weights by the same large number, such as 1e300. A sum above
+  `DBL_MAX / 2`, about 9.0e307, is refused.
 - **An entry with the weight 0 is never drawn.** A sample can't be larger than the number of the
   others.
 - **Weights that change between two draws:** draw one entry with each call. Before the next one, add
@@ -245,6 +249,7 @@ It shuffles an array of names, and any other entry size works the same way:
 int main(void) {
   const char *names[] = {"Ana", "Ben", "Carla", "Dario"};
 
+  // Without a generator, prng_shuffle() returns 1.
   struct prng *prng = prng_create(42);
   int status = prng_shuffle(prng, names, 4, sizeof(names[0]));
   prng_destroy(prng);
@@ -338,7 +343,12 @@ A draw by weight before and after:
 
 ```diff
 -int status = prng_sample_weighted(prng, weights, entries, 4, 2);
-+struct prng_weighted_pool pool = {weights, 4, entries, 4};
++struct prng_weighted_pool pool = {
++  .weights = weights,
++  .weight_count = 4,
++  .entries = entries,
++  .entry_count = 4,
++};
 +int status = prng_sample_weighted(prng, &pool, 2);
 ```
 

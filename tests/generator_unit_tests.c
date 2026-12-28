@@ -2,13 +2,18 @@
  * @file generator_unit_tests.c
  * @brief The unit tests of the seeds and the outputs.
  *
- * Every expected number comes from a second program, written in Python from the published
- * algorithms alone.
+ * Every expected number in tests/ comes from a second program, written in Python from the
+ * published algorithms alone. The code of the authors gives the outputs too: the function
+ * next() of https://prng.di.unimi.it/splitmix.c with x set to the seed, whose first four
+ * outputs go into s[0] to s[3] of https://prng.di.unimi.it/xoshiro256starstar.c. Its next()
+ * gives the outputs then. The seed of a stream is an output of the first file, and prng.h has
+ * the formula that makes a draw, a sample or an order out of the outputs.
  */
 
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <num.h>
 #include <test.h>
 #include "../include/prng.h"
 #include "generator_unit_tests.h"
@@ -54,9 +59,39 @@ struct known_outputs {
  * The smallest seed, the one of the README, and the largest one.
  */
 static const struct known_outputs known_seeds[] = {
-  {"the seed 0", 0, {UINT64_C(0x99ec5f36cb75f2b4), UINT64_C(0xbf6e1f784956452a), UINT64_C(0x1a5f849d4933e6e0), UINT64_C(0x6aa594f1262d2d2c), UINT64_C(0xbba5ad4a1f842e59)}},
-  {"the seed 42", 42, {UINT64_C(0x15780b2e0c2ec716), UINT64_C(0x6104d9866d113a7e), UINT64_C(0xae17533239e499a1), UINT64_C(0xecb8ad4703b360a1), UINT64_C(0xfde6dc7fe2ec5e64)}},
-  {"the largest seed", UINT64_MAX, {UINT64_C(0x8f5520d52a7ead08), UINT64_C(0xc476a018caa1802d), UINT64_C(0x81de31c0d260469e), UINT64_C(0xbf658d7e065f3c2f), UINT64_C(0x913593fda1bca32a)}},
+  {
+    .name = "the seed 0",
+    .seed = 0,
+    .outputs = {
+      UINT64_C(0x99ec5f36cb75f2b4),
+      UINT64_C(0xbf6e1f784956452a),
+      UINT64_C(0x1a5f849d4933e6e0),
+      UINT64_C(0x6aa594f1262d2d2c),
+      UINT64_C(0xbba5ad4a1f842e59),
+    },
+  },
+  {
+    .name = "the seed 42",
+    .seed = 42,
+    .outputs = {
+      UINT64_C(0x15780b2e0c2ec716),
+      UINT64_C(0x6104d9866d113a7e),
+      UINT64_C(0xae17533239e499a1),
+      UINT64_C(0xecb8ad4703b360a1),
+      UINT64_C(0xfde6dc7fe2ec5e64),
+    },
+  },
+  {
+    .name = "the largest seed",
+    .seed = UINT64_MAX,
+    .outputs = {
+      UINT64_C(0x8f5520d52a7ead08),
+      UINT64_C(0xc476a018caa1802d),
+      UINT64_C(0x81de31c0d260469e),
+      UINT64_C(0xbf658d7e065f3c2f),
+      UINT64_C(0x913593fda1bca32a),
+    },
+  },
 };
 
 /**
@@ -155,7 +190,7 @@ static int check_long_run(void) {
   struct prng *prng = prng_create(42);
   uint64_t mixed = 0;
   for (int i = 0; i < LONG_RUN; i++) {
-    uint64_t rotated = (mixed << 1) | (mixed >> 63);
+    uint64_t rotated = num_rotate_left64(mixed, 1);
     mixed = rotated ^ prng_next(prng);
   }
   prng_destroy(prng);

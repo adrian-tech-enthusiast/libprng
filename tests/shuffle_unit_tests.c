@@ -2,8 +2,7 @@
  * @file shuffle_unit_tests.c
  * @brief The unit tests of prng_shuffle().
  *
- * The known orders come from a second program, written in Python from the published
- * algorithms alone.
+ * generator_unit_tests.c says where the known orders come from.
  */
 
 #include <stddef.h>
