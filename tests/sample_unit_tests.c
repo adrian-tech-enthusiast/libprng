@@ -38,6 +38,7 @@
  * One known sample.
  */
 struct known_sample {
+
   /**
    * What the case is, for the line of the check.
    *

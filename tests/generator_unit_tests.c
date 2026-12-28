@@ -27,6 +27,7 @@
  * The first outputs of a seed.
  */
 struct known_outputs {
+
   /**
    * What the seed is, for the line of the check.
    *
@@ -62,6 +63,7 @@ static const struct known_outputs known_seeds[] = {
  * The seed of a stream.
  */
 struct known_child {
+
   /**
    * What the case is, for the line of the check.
    *

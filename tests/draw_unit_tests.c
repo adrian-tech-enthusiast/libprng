@@ -24,6 +24,7 @@
  * An output, and the double that it becomes.
  */
 struct double_case {
+
   /**
    * The output.
    *
@@ -60,6 +61,7 @@ static const struct double_case double_cases[] = {
  * A limit, and the outputs around the edge where a draw rejects them.
  */
 struct edge_case {
+
   /**
    * The limit.
    *
@@ -98,6 +100,7 @@ static const struct edge_case edge_cases[] = {
  * The first draws below a limit, with the seed 42.
  */
 struct known_draws {
+
   /**
    * What the limit is, for the line of the check.
    *
