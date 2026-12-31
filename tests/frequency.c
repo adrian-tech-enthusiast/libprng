@@ -18,6 +18,7 @@
  * @brief How often things come up, held against their chances.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include "frequency.h"
@@ -37,10 +38,10 @@
  * @param long trial_count
  *   How often it could come up.
  *
- * @return int
- *   1 when it did, otherwise 0.
+ * @return bool
+ *   true when it did.
  */
-static int is_likely(long count, double chance, long trial_count) {
+static bool is_likely(long count, double chance, long trial_count) {
   double expected = (double)trial_count * chance;
   double variance = expected * (1.0 - chance);
   double distance = (double)count - expected;
@@ -51,8 +52,8 @@ static int is_likely(long count, double chance, long trial_count) {
 }
 
 /** {@inheritdoc} */
-int count_unlikely(const long *counts, const double *chances, size_t count, long trial_count) {
-  int unlikely_count = 0;
+size_t count_unlikely(const long *counts, const double *chances, size_t count, long trial_count) {
+  size_t unlikely_count = 0;
   for (size_t i = 0; i < count; i++) {
     if (!is_likely(counts[i], chances[i], trial_count)) {
       printf("Number %zu came up %ld times in %ld, with a chance of %g.\n", i, counts[i], trial_count, chances[i]);

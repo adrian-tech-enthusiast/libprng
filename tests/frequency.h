@@ -39,9 +39,9 @@
  * @param long trial_count
  *   How often one of them could come up.
  *
- * @return int
+ * @return size_t
  *   The number of things that are outside.
  */
-int count_unlikely(const long *counts, const double *chances, size_t count, long trial_count);
+size_t count_unlikely(const long *counts, const double *chances, size_t count, long trial_count);
 
 #endif // FREQUENCY_H

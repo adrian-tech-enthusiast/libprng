@@ -28,6 +28,7 @@
 #include "refusal_unit_tests.h"
 #include "sample_unit_tests.h"
 #include "shuffle_unit_tests.h"
+#include "status_unit_tests.h"
 #include "weighted_sample_unit_tests.h"
 
 /**
@@ -50,6 +51,7 @@ int main(void) {
     {"the samples by weight", run_weighted_sample_unit_tests},
     {"the shuffles", run_shuffle_unit_tests},
     {"the refusals", run_refusal_unit_tests},
+    {"the sentences for the statuses", run_status_unit_tests},
     {"missing memory", run_allocation_unit_tests},
   };
   size_t group_count = sizeof(groups) / sizeof(groups[0]);

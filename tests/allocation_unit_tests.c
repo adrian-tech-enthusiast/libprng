@@ -18,6 +18,7 @@
  * @brief The unit tests of what happens when the memory is missing.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <allocator_counter.h>
@@ -48,11 +49,12 @@ static enum allocator_job_result use_generator(void *context) {
   }
   size_t entries[ENTRY_COUNT];
   fill_entries(entries, ENTRY_COUNT);
-  int status = prng_sample(prng, entries, ENTRY_COUNT, 5);
-  status += prng_shuffle(prng, entries, ENTRY_COUNT, sizeof(*entries));
-  status += prng_seed(prng, 2);
+  enum prng_status sample_status = prng_sample(prng, entries, ENTRY_COUNT, 5);
+  enum prng_status shuffle_status = prng_shuffle(prng, entries, ENTRY_COUNT, sizeof(*entries));
+  enum prng_status seed_status = prng_seed(prng, 2);
   prng_destroy(prng);
-  return (status == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+  bool is_right = (sample_status == PRNG_OK && shuffle_status == PRNG_OK && seed_status == PRNG_OK);
+  return is_right ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
 }
 
 /** {@inheritdoc} */
@@ -60,7 +62,8 @@ int run_allocation_unit_tests(void) {
   struct allocator_counter *counter = allocator_counter_of_program();
   const struct allocator_counter_job counted_job = {.run = use_generator, .request_count = 1};
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-  int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
+  int answer = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
+  bool is_right = (answer != 0);
   int failures = unit_test_report("a generator and its work", is_right, text);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

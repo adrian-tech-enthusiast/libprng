@@ -18,12 +18,13 @@
  * @brief Whether an array can exist, and how two entries of a pool change places.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "array.h"
 
 /** {@inheritdoc} */
-int prng_internal_array_is_possible(size_t count, size_t item_size) {
+bool prng_internal_array_is_possible(size_t count, size_t item_size) {
   size_t largest_count = PTRDIFF_MAX / item_size;
   return count <= largest_count;
 }
