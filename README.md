@@ -21,7 +21,7 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
 - **Samples by weight:** `prng_sample_weighted()` draws several entries, each with a chance by its
   weight, such as songs of which some are played more often.
 - **Shuffle any type:** `prng_shuffle()` shuffles an array of any entry size in place, in blocks of
-  32 bytes, and allocates nothing.
+  32 bytes. `prng_shuffle_sizes()` and `prng_shuffle_doubles()` know the size of an entry already.
 - **No memory:** a generator is a variable of your program. Nothing is allocated, and nothing has to
   be freed.
 - **A reason for each refusal:** a function that refuses a call says why, and changes nothing. There
@@ -255,6 +255,9 @@ int main(void) {
 
 It prints `The shuffled names are Dario, Ben, Ana and Carla.`
 
+For an array of `size_t` or `double`, take `prng_shuffle_sizes()` or `prng_shuffle_doubles()`. They
+need no size of an entry, which could change places with the count.
+
 ### Compiling
 
 Save an example as `my_program.c`, and link it with the library:
@@ -276,6 +279,8 @@ Each function of [`include/prng.h`](include/prng.h) is described there:
 | `enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size)` | moves `sample_size` entries, drawn at random, to the beginning of the pool |
 | `enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size)` | does what `prng_sample()` does, with a chance by weight; the entries are indexes into the weights |
 | `enum prng_status prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size)` | shuffles an array of any type in place |
+| `enum prng_status prng_shuffle_sizes(struct prng *prng, size_t *values, size_t count)` | shuffles an array of `size_t` |
+| `enum prng_status prng_shuffle_doubles(struct prng *prng, double *values, size_t count)` | shuffles an array of `double` |
 | `uint64_t prng_child_seed(uint64_t seed, uint64_t index)` | gives the seed of stream `index`: output number `index` of SplitMix64, counted from 0 |
 
 The header also has:

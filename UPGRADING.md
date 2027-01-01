@@ -17,6 +17,12 @@ is still right, because `PRNG_OK` is 0.
 | `prng_seed(prng, seed);` | `prng = prng_start(seed);`; the compiler reports the old function |
 | `-lprng -lallocator` | `-lprng`: the library needs no memory, and so no liballocator |
 
+These are shorter now. The old way works as before, and gives the same numbers:
+
+| Version 3 | Version 4 |
+|---|---|
+| `prng_shuffle(prng, order, count, sizeof(order[0]))` | `prng_shuffle_sizes(&prng, order, count)`, and `prng_shuffle_doubles()` |
+
 A generator before and after:
 
 ```diff

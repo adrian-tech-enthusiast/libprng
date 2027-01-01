@@ -89,3 +89,13 @@ enum prng_status prng_shuffle(struct prng *prng, void *items, size_t count, size
   }
   return PRNG_OK;
 }
+
+/** {@inheritdoc} */
+enum prng_status prng_shuffle_sizes(struct prng *prng, size_t *values, size_t count) {
+  return prng_shuffle(prng, values, count, sizeof(*values));
+}
+
+/** {@inheritdoc} */
+enum prng_status prng_shuffle_doubles(struct prng *prng, double *values, size_t count) {
+  return prng_shuffle(prng, values, count, sizeof(*values));
+}
