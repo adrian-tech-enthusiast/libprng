@@ -56,7 +56,7 @@ struct status_test {
  */
 static const struct status_test status_tests[] = {
   {"the sentence for PRNG_OK", PRNG_OK, "It worked."},
-  {"the sentence for PRNG_BAD_ARGUMENT", PRNG_BAD_ARGUMENT, "The call is wrong: a pointer is NULL, an entry has the size 0 or isn't an index into the weights, or a weight is negative."},
+  {"the sentence for PRNG_BAD_ARGUMENT", PRNG_BAD_ARGUMENT, "The call is wrong: a pointer is NULL, nobody started the generator, an entry has the size 0 or isn't an index into the weights, or a weight is negative."},
   {"the sentence for PRNG_NOT_FINITE", PRNG_NOT_FINITE, "A weight is NaN or infinite."},
   {"the sentence for PRNG_TOO_LARGE", PRNG_TOO_LARGE, "An array is larger than any memory, or the sum of the weights is above DBL_MAX / 2."},
   {"the sentence for PRNG_TOO_FEW_ENTRIES", PRNG_TOO_FEW_ENTRIES, "The sample is larger than the pool, or than the number of entries with a weight above 0."},

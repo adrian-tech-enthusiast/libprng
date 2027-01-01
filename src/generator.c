@@ -15,7 +15,7 @@
 
 /**
  * @file generator.c
- * @brief The generator xoshiro256**: create it, seed it, and draw a number from it.
+ * @brief The generator xoshiro256**: start it, and draw a number from it.
  *
  * It follows figure 4 of the paper by Blackman and Vigna, with the constants of its tables
  * 2 and 3. prng.h has the link to it.
@@ -27,9 +27,9 @@
 
 #include <float.h>
 #include <math.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <allocator.h>
 #include <num.h>
 #include "generator.h"
 
@@ -40,44 +40,14 @@
 _Static_assert(FLT_RADIX == 2 && DBL_MANT_DIG >= 53, "libprng needs a double of at least 53 bits: prng_next_double() puts 53 bits of an output into one");
 _Static_assert(SIZE_MAX <= UINT64_MAX, "libprng needs a size_t of at most 64 bits: prng_sample() and prng_shuffle() count in a uint64_t");
 
-/**
- * Fill the state of a generator with the first outputs of SplitMix64.
- *
- * They are the seeds of the first streams too.
- *
- * @param struct prng *prng
- *   The generator.
- * @param uint64_t seed
- *   The seed.
- */
-static void fill_state(struct prng *prng, uint64_t seed) {
-  for (size_t i = 0; i < STATE_WORDS; i++) {
-    prng->state[i] = prng_child_seed(seed, i);
-  }
-}
-
 /** {@inheritdoc} */
-struct prng* prng_create(uint64_t seed) {
-  struct prng *prng = allocator_allocate(1, sizeof(*prng));
-  if (prng == NULL) {
-    return NULL;
+struct prng prng_start(uint64_t seed) {
+  // The words are the first outputs of SplitMix64, which are the seeds of the first streams too.
+  struct prng prng;
+  for (size_t i = 0; i < PRNG_STATE_WORDS; i++) {
+    prng.state[i] = prng_child_seed(seed, i);
   }
-  fill_state(prng, seed);
   return prng;
-}
-
-/** {@inheritdoc} */
-void prng_destroy(struct prng *prng) {
-  allocator_free(prng);
-}
-
-/** {@inheritdoc} */
-enum prng_status prng_seed(struct prng *prng, uint64_t seed) {
-  if (prng == NULL) {
-    return PRNG_BAD_ARGUMENT;
-  }
-  fill_state(prng, seed);
-  return PRNG_OK;
 }
 
 /**
@@ -117,6 +87,15 @@ static void advance_state(struct prng *prng) {
 }
 
 /** {@inheritdoc} */
+bool prng_internal_is_started(const struct prng *prng) {
+  if (prng == NULL) {
+    return false;
+  }
+  const uint64_t *state = prng->state;
+  return (state[0] | state[1] | state[2] | state[3]) != 0;
+}
+
+/** {@inheritdoc} */
 uint64_t prng_next(struct prng *prng) {
   if (prng == NULL) {
     return 0;
@@ -134,6 +113,11 @@ double prng_next_double(struct prng *prng) {
     return (double)NAN;
   }
   uint64_t output = prng_next(prng);
+
+  // A state of zeros gives only outputs of 0, and stays. So the question costs the others nothing.
+  if (output == 0 && !prng_internal_is_started(prng)) {
+    return (double)NAN;
+  }
 
   // A double has 53 bits, so it holds the upper 53 bits of the output exactly.
   uint64_t upper_bits = output >> 11;
@@ -160,16 +144,14 @@ static uint64_t rejected_output_count(uint64_t limit) {
 
 /** {@inheritdoc} */
 uint64_t prng_next_below(struct prng *prng, uint64_t limit) {
-  if (prng == NULL || limit == 0) {
+  if (!prng_internal_is_started(prng) || limit == 0) {
     return PRNG_NO_NUMBER;
   }
   if (limit == 1) {
     return 0;
   }
 
-  // Fewer than half of the outputs are rejected, so the loop ends soon. Only a state of
-  // four zeros would never leave it. No seed gives that one, because its four words come
-  // from different numbers and only one number is mixed into 0. No step leads to it either.
+  // Fewer than half of the outputs are rejected, so the loop ends soon.
   uint64_t rejected_count = rejected_output_count(limit);
   uint64_t output = prng_next(prng);
   while (output < rejected_count) {

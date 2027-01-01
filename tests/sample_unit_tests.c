@@ -143,10 +143,9 @@ static void make_expected_pool(const struct known_sample *known, size_t *pool_ou
 static int check_known_sample(const struct known_sample *known) {
   size_t pool[LARGEST_POOL];
   fill_entries(pool, LARGEST_POOL);
-  struct prng *prng = prng_create(known->seed);
-  enum prng_status status = prng_sample(prng, pool, known->pool_size, known->sample_size);
-  uint64_t output = prng_next(prng);
-  prng_destroy(prng);
+  struct prng prng = prng_start(known->seed);
+  enum prng_status status = prng_sample(&prng, pool, known->pool_size, known->sample_size);
+  uint64_t output = prng_next(&prng);
   size_t expected[LARGEST_POOL];
   make_expected_pool(known, expected);
   int difference = memcmp(pool, expected, sizeof(pool));
@@ -184,14 +183,13 @@ static bool is_pool_whole(const size_t *pool, size_t pool_size) {
 static int check_pool_stays_whole(void) {
   size_t pool[WHOLE_POOL];
   fill_entries(pool, WHOLE_POOL);
-  struct prng *prng = prng_create(1);
+  struct prng prng = prng_start(1);
   int failed_count = 0;
   for (size_t sample_size = 0; sample_size <= WHOLE_POOL; sample_size++) {
-    enum prng_status status = prng_sample(prng, pool, WHOLE_POOL, sample_size);
+    enum prng_status status = prng_sample(&prng, pool, WHOLE_POOL, sample_size);
     bool is_whole = is_pool_whole(pool, WHOLE_POOL);
     failed_count += (status == PRNG_OK && is_whole) ? 0 : 1;
   }
-  prng_destroy(prng);
   return unit_test_report("prng_sample()", failed_count == 0, "the pool still holds each entry once");
 }
 
@@ -203,16 +201,15 @@ static int check_pool_stays_whole(void) {
  */
 static int check_pairs(void) {
   long counts[PAIR_POOL * PAIR_POOL] = {0};
-  struct prng *prng = prng_create(2);
+  struct prng prng = prng_start(2);
   int refused_count = 0;
   for (long i = 0; i < PAIR_TRIALS; i++) {
     size_t pool[PAIR_POOL];
     fill_entries(pool, PAIR_POOL);
-    enum prng_status status = prng_sample(prng, pool, PAIR_POOL, 2);
+    enum prng_status status = prng_sample(&prng, pool, PAIR_POOL, 2);
     refused_count += (status == PRNG_OK) ? 0 : 1;
     counts[pool[0] * PAIR_POOL + pool[1]]++;
   }
-  prng_destroy(prng);
 
   // An entry can't be drawn twice.
   double chances[PAIR_POOL * PAIR_POOL];

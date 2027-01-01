@@ -24,10 +24,11 @@
 #include <stddef.h>
 #include "../include/prng.h"
 #include "array.h"
+#include "generator.h"
 
 /** {@inheritdoc} */
 enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size) {
-  if (prng == NULL || pool == NULL) {
+  if (!prng_internal_is_started(prng) || pool == NULL) {
     return PRNG_BAD_ARGUMENT;
   }
   if (!prng_internal_array_is_possible(pool_size, sizeof(*pool))) {

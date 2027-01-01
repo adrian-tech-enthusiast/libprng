@@ -15,34 +15,27 @@
 
 /**
  * @file generator.h
- * @brief What a generator holds.
- *
- * Only the library's own files use it, and the tests that need a certain output: they
- * write the state that gives it.
+ * @brief What the other files ask about a generator.
  */
 
 #ifndef GENERATOR_H
 #define GENERATOR_H
 
-#include <stdint.h>
+#include <stdbool.h>
 #include "../include/prng.h"
 
 /**
- * The number of words in the state of xoshiro256**.
+ * Tell whether a generator can give numbers.
+ *
+ * No generator that was started has a state of four zeros: its words are SplitMix64's outputs for
+ * four different numbers, and only one number is mixed into 0. No step leads to that state either.
+ *
+ * @param const struct prng *prng
+ *   The generator, or NULL.
+ *
+ * @return bool
+ *   true when somebody started it.
  */
-#define STATE_WORDS 4
-
-/**
- * A generator between two numbers.
- */
-struct prng {
-
-  /**
-   * The state, which is s in figure 4 of the paper. It is never four zeros.
-   *
-   * @var uint64_t state[STATE_WORDS].
-   */
-  uint64_t state[STATE_WORDS];
-};
+bool prng_internal_is_started(const struct prng *prng);
 
 #endif // GENERATOR_H

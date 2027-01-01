@@ -22,6 +22,7 @@
 #include <string.h>
 #include "../include/prng.h"
 #include "array.h"
+#include "generator.h"
 
 /**
  * The size of the blocks in which two entries of a shuffle change places, in bytes. A block
@@ -67,7 +68,7 @@ static void exchange_items(unsigned char *first, unsigned char *second, size_t i
 
 /** {@inheritdoc} */
 enum prng_status prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size) {
-  if (prng == NULL || items == NULL || item_size == 0) {
+  if (!prng_internal_is_started(prng) || items == NULL || item_size == 0) {
     return PRNG_BAD_ARGUMENT;
   }
   if (!prng_internal_array_is_possible(count, item_size)) {

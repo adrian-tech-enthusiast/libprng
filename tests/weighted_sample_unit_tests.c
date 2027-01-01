@@ -18,7 +18,7 @@
  * @brief The unit tests of prng_sample_weighted().
  *
  * generator_unit_tests.c says where the known samples come from. No seed is known that gives
- * the largest output, so one test writes the state that gives it, with the header of src/.
+ * the largest output, so one test writes the state that gives it.
  */
 
 #include <float.h>
@@ -29,7 +29,6 @@
 #include <string.h>
 #include <test.h>
 #include "../include/prng.h"
-#include "../src/generator.h"
 #include "entries.h"
 #include "frequency.h"
 #include "next_output.h"
@@ -187,10 +186,9 @@ static int check_known_sample(const struct known_weighted_sample *known) {
   size_t entries[LARGEST_POOL];
   memcpy(entries, known->entries, sizeof(entries));
   struct prng_weighted_pool pool = {.weights = known->weights, .weight_count = known->weight_count, .entries = entries, .entry_count = known->pool_size};
-  struct prng *prng = prng_create(known->seed);
-  enum prng_status status = prng_sample_weighted(prng, &pool, known->sample_size);
-  uint64_t output = prng_next(prng);
-  prng_destroy(prng);
+  struct prng prng = prng_start(known->seed);
+  enum prng_status status = prng_sample_weighted(&prng, &pool, known->sample_size);
+  uint64_t output = prng_next(&prng);
   int difference = memcmp(entries, known->expected, LARGEST_POOL * sizeof(entries[0]));
   return unit_test_report(known->name, status == PRNG_OK && difference == 0 && output == known->next_output, "the sample is the known one");
 }
@@ -224,17 +222,16 @@ static double pair_chance(size_t first, size_t second) {
  */
 static int check_pairs(void) {
   long counts[PAIR_POOL * PAIR_POOL] = {0};
-  struct prng *prng = prng_create(2);
+  struct prng prng = prng_start(2);
   int refused_count = 0;
   for (long i = 0; i < PAIR_TRIALS; i++) {
     size_t entries[PAIR_POOL];
     fill_entries(entries, PAIR_POOL);
     struct prng_weighted_pool pool = {.weights = small_weights, .weight_count = PAIR_POOL, .entries = entries, .entry_count = PAIR_POOL};
-    enum prng_status status = prng_sample_weighted(prng, &pool, 2);
+    enum prng_status status = prng_sample_weighted(&prng, &pool, 2);
     refused_count += (status == PRNG_OK) ? 0 : 1;
     counts[entries[0] * PAIR_POOL + entries[1]]++;
   }
-  prng_destroy(prng);
   double chances[PAIR_POOL * PAIR_POOL];
   for (size_t i = 0; i < PAIR_POOL * PAIR_POOL; i++) {
     chances[i] = pair_chance(i / PAIR_POOL, i % PAIR_POOL);
@@ -253,15 +250,14 @@ static int check_pairs(void) {
  */
 static int check_smallest_weight(void) {
   const double weights[] = {0.0, DBL_TRUE_MIN, 0.0};
-  struct prng *prng = prng_create(13);
+  struct prng prng = prng_start(13);
   int wrong_count = 0;
   for (int i = 0; i < SMALLEST_TRIALS; i++) {
     size_t entries[] = {0, 1, 2};
     struct prng_weighted_pool pool = {.weights = weights, .weight_count = 3, .entries = entries, .entry_count = 3};
-    enum prng_status status = prng_sample_weighted(prng, &pool, 1);
+    enum prng_status status = prng_sample_weighted(&prng, &pool, 1);
     wrong_count += (status == PRNG_OK && entries[0] == 1) ? 0 : 1;
   }
-  prng_destroy(prng);
   return unit_test_report("prng_sample_weighted()", wrong_count == 0, "it finds the smallest weight between two zeros");
 }
 
@@ -315,16 +311,15 @@ static int check_small_sum(const struct small_sum_case *small_sum) {
   const double weights[] = {small_sum->weight, small_sum->weight};
   const double chances[] = {small_sum->first_chance, 1.0 - small_sum->first_chance};
   long counts[] = {0, 0};
-  struct prng *prng = prng_create(19);
+  struct prng prng = prng_start(19);
   int refused_count = 0;
   for (long i = 0; i < SMALL_SUM_TRIALS; i++) {
     size_t entries[] = {0, 1};
     struct prng_weighted_pool pool = {.weights = weights, .weight_count = 2, .entries = entries, .entry_count = 2};
-    enum prng_status status = prng_sample_weighted(prng, &pool, 1);
+    enum prng_status status = prng_sample_weighted(&prng, &pool, 1);
     refused_count += (status == PRNG_OK) ? 0 : 1;
     counts[entries[0]]++;
   }
-  prng_destroy(prng);
   size_t unlikely_count = count_unlikely(counts, chances, 2, SMALL_SUM_TRIALS);
   return unit_test_report(small_sum->name, refused_count == 0 && unlikely_count == 0, "the first one is drawn as often as the header says");
 }
@@ -360,9 +355,8 @@ static int check_index_twice(void) {
   const double weights[] = {0.0, 1.0};
   size_t entries[] = {1, 0, 1};
   struct prng_weighted_pool pool = {.weights = weights, .weight_count = 2, .entries = entries, .entry_count = 3};
-  struct prng *prng = prng_create(23);
-  enum prng_status status = prng_sample_weighted(prng, &pool, 2);
-  prng_destroy(prng);
+  struct prng prng = prng_start(23);
+  enum prng_status status = prng_sample_weighted(&prng, &pool, 2);
   bool is_twice = (entries[0] == 1 && entries[1] == 1);
   return unit_test_report("prng_sample_weighted()", status == PRNG_OK && is_twice, "an index that stands in the pool twice is drawn twice");
 }
@@ -378,22 +372,20 @@ static int check_single_draws(void) {
   size_t expected[LARGEST_POOL];
   fill_entries(expected, LARGEST_POOL);
   struct prng_weighted_pool whole = {.weights = mixed_weights, .weight_count = LARGEST_POOL, .entries = expected, .entry_count = LARGEST_POOL};
-  struct prng *prng = prng_create(17);
-  enum prng_status status = prng_sample_weighted(prng, &whole, 3);
+  struct prng prng = prng_start(17);
+  enum prng_status status = prng_sample_weighted(&prng, &whole, 3);
   int refused_count = (status == PRNG_OK) ? 0 : 1;
 
   size_t entries[LARGEST_POOL];
   fill_entries(entries, LARGEST_POOL);
   struct prng_weighted_pool rest = {.weights = mixed_weights, .weight_count = LARGEST_POOL, .entries = entries, .entry_count = LARGEST_POOL};
-  status = prng_seed(prng, 17);
-  refused_count += (status == PRNG_OK) ? 0 : 1;
+  prng = prng_start(17);
   for (int i = 0; i < 3; i++) {
-    status = prng_sample_weighted(prng, &rest, 1);
+    status = prng_sample_weighted(&prng, &rest, 1);
     refused_count += (status == PRNG_OK) ? 0 : 1;
     rest.entries++;
     rest.entry_count--;
   }
-  prng_destroy(prng);
   int difference = memcmp(entries, expected, LARGEST_POOL * sizeof(entries[0]));
   return unit_test_report("prng_sample_weighted()", refused_count == 0 && difference == 0, "three calls for one entry give the same as one call for three");
 }
