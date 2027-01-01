@@ -29,7 +29,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <num.h>
+#include <num_bits.h>
 #include <test.h>
 #include "../include/prng.h"
 #include "generator_unit_tests.h"

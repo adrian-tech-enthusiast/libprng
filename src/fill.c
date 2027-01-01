@@ -20,7 +20,7 @@
 
 #include <math.h>
 #include <stddef.h>
-#include <num.h>
+#include <num_check.h>
 #include "../include/prng.h"
 
 /**

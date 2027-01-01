@@ -30,7 +30,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <num.h>
+#include <num_bits.h>
 #include "generator.h"
 
 /**
@@ -44,8 +44,9 @@ _Static_assert(SIZE_MAX <= UINT64_MAX, "libprng needs a size_t of at most 64 bit
 struct prng prng_start(uint64_t seed) {
   // The words are the first outputs of SplitMix64, which are the seeds of the first streams too.
   struct prng prng;
+  uint64_t state = seed;
   for (size_t i = 0; i < PRNG_STATE_WORDS; i++) {
-    prng.state[i] = prng_child_seed(seed, i);
+    prng.state[i] = num_next_splitmix64(&state);
   }
   return prng;
 }
