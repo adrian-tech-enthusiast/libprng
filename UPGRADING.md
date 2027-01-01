@@ -12,7 +12,27 @@ is still right, because `PRNG_OK` is 0.
 
 | Version 3 | Version 4 |
 |---|---|
-| `if (prng_sample(prng, pool, 10, 5) != 0)` | `if (prng_sample(prng, pool, 10, 5) != PRNG_OK)`, and the same for the other functions |
+| `if (prng_sample(prng, pool, 10, 5) != 0)` | `if (prng_sample(&prng, pool, 10, 5) != PRNG_OK)`, and the same for the other functions |
+| `struct prng *prng = prng_create(seed);`, the look at `NULL`, and `prng_destroy(prng);` | `struct prng prng = prng_start(seed);`, and `&prng` in each call; the compiler reports the old functions |
+| `prng_seed(prng, seed);` | `prng = prng_start(seed);`; the compiler reports the old function |
+| `-lprng -lallocator` | `-lprng`: the library needs no memory, and so no liballocator |
+
+A generator before and after:
+
+```diff
+-struct prng *prng = prng_create(42);
+-if (prng == NULL) {
+-  return EXIT_FAILURE;
+-}
+-double number = prng_next_double(prng);
+-prng_destroy(prng);
++struct prng prng = prng_start(42);
++double number = prng_next_double(&prng);
+```
+
+**A copy of a generator gives the same numbers again.** A function that draws takes a pointer to
+the generator, and not the generator itself. One that nobody has started, with only zeros in it,
+gives no number, as `NULL` did.
 
 The library has two headers now. Install both of them.
 

@@ -237,17 +237,16 @@ struct refused_pool {
  *   The generator. The outputs are taken from it.
  *
  * @return bool
- *   true when it is, and never without a generator.
+ *   true when it is.
  */
 static bool is_untouched(struct prng *prng) {
-  struct prng *twin = prng_create(SEED);
-  int different_count = (prng == NULL || twin == NULL) ? 1 : 0;
+  struct prng twin = prng_start(SEED);
+  int different_count = 0;
   for (int i = 0; i < STATE_OUTPUTS; i++) {
     uint64_t output = prng_next(prng);
-    uint64_t expected = prng_next(twin);
+    uint64_t expected = prng_next(&twin);
     different_count += (output == expected) ? 0 : 1;
   }
-  prng_destroy(twin);
   return different_count == 0;
 }
 
@@ -259,7 +258,7 @@ static bool is_untouched(struct prng *prng) {
  * @param bool is_refused
  *   Whether the call said what it has to.
  * @param struct prng *prng
- *   The generator, which started with SEED. It is seeded again afterwards.
+ *   The generator, which started with SEED. It is started again afterwards.
  * @param const size_t *entries
  *   The array, which started with the first entries.
  *
@@ -268,9 +267,9 @@ static bool is_untouched(struct prng *prng) {
  */
 static int check_unchanged(const char *name, bool is_refused, struct prng *prng, const size_t *entries) {
   bool is_generator_same = is_untouched(prng);
-  enum prng_status seed_status = prng_seed(prng, SEED);
+  *prng = prng_start(SEED);
   int difference = memcmp(entries, first_entries, ENTRY_COUNT * sizeof(*entries));
-  bool is_unchanged = (is_generator_same && seed_status == PRNG_OK && difference == 0);
+  bool is_unchanged = (is_generator_same && difference == 0);
   return unit_test_report(name, is_refused && is_unchanged, "it is refused, and nothing changes");
 }
 
@@ -281,16 +280,15 @@ static int check_unchanged(const char *name, bool is_refused, struct prng *prng,
  *   The number of failed checks.
  */
 static int check_refused_samples(void) {
-  struct prng *prng = prng_create(SEED);
+  struct prng prng = prng_start(SEED);
   size_t entries[ENTRY_COUNT];
   memcpy(entries, first_entries, sizeof(entries));
   int failures = 0;
   for (size_t i = 0; i < sizeof(refused_samples) / sizeof(refused_samples[0]); i++) {
     const struct refused_sample *refused = &refused_samples[i];
-    enum prng_status status = prng_sample(prng, entries, refused->pool_size, refused->sample_size);
-    failures += check_unchanged(refused->name, status == refused->expected, prng, entries);
+    enum prng_status status = prng_sample(&prng, entries, refused->pool_size, refused->sample_size);
+    failures += check_unchanged(refused->name, status == refused->expected, &prng, entries);
   }
-  prng_destroy(prng);
   return failures;
 }
 
@@ -301,16 +299,15 @@ static int check_refused_samples(void) {
  *   The number of failed checks.
  */
 static int check_refused_shuffles(void) {
-  struct prng *prng = prng_create(SEED);
+  struct prng prng = prng_start(SEED);
   size_t entries[ENTRY_COUNT];
   memcpy(entries, first_entries, sizeof(entries));
   int failures = 0;
   for (size_t i = 0; i < sizeof(refused_shuffles) / sizeof(refused_shuffles[0]); i++) {
     const struct refused_shuffle *refused = &refused_shuffles[i];
-    enum prng_status status = prng_shuffle(prng, entries, refused->count, refused->item_size);
-    failures += check_unchanged(refused->name, status == refused->expected, prng, entries);
+    enum prng_status status = prng_shuffle(&prng, entries, refused->count, refused->item_size);
+    failures += check_unchanged(refused->name, status == refused->expected, &prng, entries);
   }
-  prng_destroy(prng);
   return failures;
 }
 
@@ -332,10 +329,9 @@ static int check_refused_shuffles(void) {
  *   0 when the check passed, otherwise 1.
  */
 static int check_refused_pool(const char *name, const struct prng_weighted_pool *pool, size_t sample_size, const size_t *entries, enum prng_status expected) {
-  struct prng *prng = prng_create(SEED);
-  enum prng_status status = prng_sample_weighted(prng, pool, sample_size);
-  int failures = check_unchanged(name, status == expected, prng, entries);
-  prng_destroy(prng);
+  struct prng prng = prng_start(SEED);
+  enum prng_status status = prng_sample_weighted(&prng, pool, sample_size);
+  int failures = check_unchanged(name, status == expected, &prng, entries);
   return failures;
 }
 
@@ -418,64 +414,96 @@ static int check_refused_pools(void) {
  *   0 when the check passed, otherwise 1.
  */
 static int check_largest_pool(void) {
-  struct prng *prng = prng_create(SEED);
+  struct prng prng = prng_start(SEED);
   size_t entries[ENTRY_COUNT] = {0, 1, 2};
-  enum prng_status status = prng_sample(prng, entries, MOST_NUMBERS, 0);
-  prng_destroy(prng);
+  enum prng_status status = prng_sample(&prng, entries, MOST_NUMBERS, 0);
   return unit_test_report("prng_sample()", status == PRNG_OK, "it accepts the largest pool that can exist");
 }
 
 /**
- * Check the calls with a status, when there is no generator.
+ * Check the calls that change an array, without a generator that gives numbers.
+ *
+ * @param struct prng *prng
+ *   NULL, or a generator that nobody started.
+ * @param const char *name
+ *   What the test is for.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_status_without_generator(void) {
-  size_t entries[ENTRY_COUNT] = {0, 1, 2};
+static int check_status_without_generator(struct prng *prng, const char *name) {
+  size_t entries[ENTRY_COUNT];
+  memcpy(entries, first_entries, sizeof(entries));
   struct prng_weighted_pool pool = {.weights = good_weights, .weight_count = ENTRY_COUNT, .entries = entries, .entry_count = ENTRY_COUNT};
-  enum prng_status status = prng_seed(NULL, SEED);
-  int failures = unit_test_report("prng_seed()", status == PRNG_BAD_ARGUMENT, "it refuses to work without a generator");
-  status = prng_sample(NULL, entries, ENTRY_COUNT, 1);
-  failures += unit_test_report("prng_sample()", status == PRNG_BAD_ARGUMENT, "it refuses to work without a generator");
-  status = prng_sample_weighted(NULL, &pool, 1);
-  failures += unit_test_report("prng_sample_weighted()", status == PRNG_BAD_ARGUMENT, "it refuses to work without a generator");
-  status = prng_shuffle(NULL, entries, ENTRY_COUNT, sizeof(*entries));
-  return failures + unit_test_report("prng_shuffle()", status == PRNG_BAD_ARGUMENT, "it refuses to work without a generator");
+  enum prng_status status = prng_sample(prng, entries, ENTRY_COUNT, 1);
+  int failures = unit_test_report("prng_sample()", status == PRNG_BAD_ARGUMENT, name);
+  status = prng_sample_weighted(prng, &pool, 1);
+  failures += unit_test_report("prng_sample_weighted()", status == PRNG_BAD_ARGUMENT, name);
+  status = prng_shuffle(prng, entries, ENTRY_COUNT, sizeof(*entries));
+  failures += unit_test_report("prng_shuffle()", status == PRNG_BAD_ARGUMENT, name);
+  int difference = memcmp(entries, first_entries, sizeof(entries));
+  return failures + unit_test_report("the entries stay", difference == 0, name);
 }
 
 /**
  * Check that a missing generator is refused also where there is nothing to draw.
  *
- * @return int
- *   The number of failed checks.
- */
-static int check_nothing_without_generator(void) {
-  size_t entries[ENTRY_COUNT] = {0, 1, 2};
-  struct prng_weighted_pool pool = {.weights = good_weights, .weight_count = ENTRY_COUNT, .entries = entries, .entry_count = 0};
-  enum prng_status status = prng_sample(NULL, entries, 0, 0);
-  int failures = unit_test_report("prng_sample()", status == PRNG_BAD_ARGUMENT, "it refuses a missing generator for no entries too");
-  status = prng_sample_weighted(NULL, &pool, 0);
-  failures += unit_test_report("prng_sample_weighted()", status == PRNG_BAD_ARGUMENT, "it refuses a missing generator for no entries too");
-  status = prng_shuffle(NULL, entries, 0, sizeof(*entries));
-  return failures + unit_test_report("prng_shuffle()", status == PRNG_BAD_ARGUMENT, "it refuses a missing generator for no entries too");
-}
-
-/**
- * Check the calls that give a number, when there is no generator.
+ * @param struct prng *prng
+ *   NULL, or a generator that nobody started.
+ * @param const char *name
+ *   What the test is for.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_number_without_generator(void) {
-  prng_destroy(NULL);
-  uint64_t output = prng_next(NULL);
-  int failures = unit_test_report("prng_next()", output == 0, "it gives 0 without a generator");
-  double number = prng_next_double(NULL);
+static int check_nothing_without_generator(struct prng *prng, const char *name) {
+  size_t entries[ENTRY_COUNT] = {0, 1, 2};
+  struct prng_weighted_pool pool = {.weights = good_weights, .weight_count = ENTRY_COUNT, .entries = entries, .entry_count = 0};
+  enum prng_status status = prng_sample(prng, entries, 0, 0);
+  int failures = unit_test_report("prng_sample()", status == PRNG_BAD_ARGUMENT, name);
+  status = prng_sample_weighted(prng, &pool, 0);
+  failures += unit_test_report("prng_sample_weighted()", status == PRNG_BAD_ARGUMENT, name);
+  status = prng_shuffle(prng, entries, 0, sizeof(*entries));
+  return failures + unit_test_report("prng_shuffle()", status == PRNG_BAD_ARGUMENT, name);
+}
+
+/**
+ * Check the calls that give a number, without a generator that has one.
+ *
+ * @param struct prng *prng
+ *   NULL, or a generator that nobody started.
+ * @param const char *name
+ *   What the test is for.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_number_without_generator(struct prng *prng, const char *name) {
+  uint64_t output = prng_next(prng);
+  int failures = unit_test_report("prng_next()", output == 0, name);
+  double number = prng_next_double(prng);
   bool is_missing = isnan(number);
-  failures += unit_test_report("prng_next_double()", is_missing, "it gives NaN without a generator");
-  uint64_t drawn = prng_next_below(NULL, 6);
-  return failures + unit_test_report("prng_next_below()", drawn == PRNG_NO_NUMBER, "it has no number without a generator");
+  failures += unit_test_report("prng_next_double()", is_missing, name);
+  uint64_t drawn = prng_next_below(prng, 6);
+  uint64_t only_draw = prng_next_below(prng, 1);
+  return failures + unit_test_report("prng_next_below()", drawn == PRNG_NO_NUMBER && only_draw == PRNG_NO_NUMBER, name);
+}
+
+/**
+ * Check that a generator is a started one as soon as a single word of it isn't 0, whichever it is.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_single_words(void) {
+  int refused_count = 0;
+  for (size_t i = 0; i < PRNG_STATE_WORDS; i++) {
+    struct prng prng = {.state = {0}};
+    prng.state[i] = 1;
+    uint64_t number = prng_next_below(&prng, 10);
+    refused_count += (number < 10) ? 0 : 1;
+  }
+  return unit_test_report("prng_next_below()", refused_count == 0, "one word that isn't 0 is enough for a generator");
 }
 
 /**
@@ -485,16 +513,15 @@ static int check_number_without_generator(void) {
  *   The number of failed checks.
  */
 static int check_missing_array(void) {
-  struct prng *prng = prng_create(SEED);
-  enum prng_status status = prng_sample(prng, NULL, ENTRY_COUNT, 1);
-  int failures = check_unchanged("a sample without a pool", status == PRNG_BAD_ARGUMENT, prng, first_entries);
-  status = prng_sample(prng, NULL, 0, 0);
-  failures += check_unchanged("a sample of no entries without a pool", status == PRNG_BAD_ARGUMENT, prng, first_entries);
-  status = prng_shuffle(prng, NULL, ENTRY_COUNT, sizeof(size_t));
-  failures += check_unchanged("a shuffle without an array", status == PRNG_BAD_ARGUMENT, prng, first_entries);
-  status = prng_shuffle(prng, NULL, 0, sizeof(size_t));
-  failures += check_unchanged("a shuffle of no entries without an array", status == PRNG_BAD_ARGUMENT, prng, first_entries);
-  prng_destroy(prng);
+  struct prng prng = prng_start(SEED);
+  enum prng_status status = prng_sample(&prng, NULL, ENTRY_COUNT, 1);
+  int failures = check_unchanged("a sample without a pool", status == PRNG_BAD_ARGUMENT, &prng, first_entries);
+  status = prng_sample(&prng, NULL, 0, 0);
+  failures += check_unchanged("a sample of no entries without a pool", status == PRNG_BAD_ARGUMENT, &prng, first_entries);
+  status = prng_shuffle(&prng, NULL, ENTRY_COUNT, sizeof(size_t));
+  failures += check_unchanged("a shuffle without an array", status == PRNG_BAD_ARGUMENT, &prng, first_entries);
+  status = prng_shuffle(&prng, NULL, 0, sizeof(size_t));
+  failures += check_unchanged("a shuffle of no entries without an array", status == PRNG_BAD_ARGUMENT, &prng, first_entries);
   return failures;
 }
 
@@ -505,10 +532,9 @@ static int check_missing_array(void) {
  *   The number of failed checks.
  */
 static int check_limit_zero(void) {
-  struct prng *prng = prng_create(SEED);
-  uint64_t drawn = prng_next_below(prng, 0);
-  int failures = check_unchanged("a draw below 0", drawn == PRNG_NO_NUMBER, prng, first_entries);
-  prng_destroy(prng);
+  struct prng prng = prng_start(SEED);
+  uint64_t drawn = prng_next_below(&prng, 0);
+  int failures = check_unchanged("a draw below 0", drawn == PRNG_NO_NUMBER, &prng, first_entries);
   return failures;
 }
 
@@ -520,9 +546,14 @@ int run_refusal_unit_tests(void) {
   failures += check_refused_weights();
   failures += check_order_of_large_weights();
   failures += check_largest_pool();
-  failures += check_status_without_generator();
-  failures += check_nothing_without_generator();
-  failures += check_number_without_generator();
+  failures += check_status_without_generator(NULL, "without a generator");
+  failures += check_nothing_without_generator(NULL, "no entries without a generator");
+  failures += check_number_without_generator(NULL, "no number without a generator");
+  struct prng nobody = {.state = {0}};
+  failures += check_status_without_generator(&nobody, "a generator that nobody started");
+  failures += check_nothing_without_generator(&nobody, "no entries, and a generator that nobody started");
+  failures += check_number_without_generator(&nobody, "no number from a generator that nobody started");
+  failures += check_single_words();
   failures += check_missing_array();
   failures += check_limit_zero();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

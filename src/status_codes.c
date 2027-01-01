@@ -26,7 +26,7 @@ const char* prng_status_text(enum prng_status status) {
     case PRNG_OK:
       return "It worked.";
     case PRNG_BAD_ARGUMENT:
-      return "The call is wrong: a pointer is NULL, an entry has the size 0 or isn't an index into the weights, or a weight is negative.";
+      return "The call is wrong: a pointer is NULL, nobody started the generator, an entry has the size 0 or isn't an index into the weights, or a weight is negative.";
     case PRNG_NOT_FINITE:
       return "A weight is NaN or infinite.";
     case PRNG_TOO_LARGE:

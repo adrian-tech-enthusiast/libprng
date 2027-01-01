@@ -32,8 +32,8 @@ enum prng_status {
   PRNG_OK = 0,
 
   /**
-   * The call is wrong: a pointer is NULL, an entry has the size 0, an entry of a pool isn't an
-   * index into the weights, or a weight is negative.
+   * The call is wrong: a pointer is NULL, nobody started the generator, an entry has the size 0, an
+   * entry of a pool isn't an index into the weights, or a weight is negative.
    */
   PRNG_BAD_ARGUMENT = 1,
 

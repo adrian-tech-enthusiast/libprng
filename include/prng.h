@@ -17,12 +17,21 @@
  * @file prng.h
  * @brief Random numbers that can be repeated: xoshiro256** with seeds from SplitMix64.
  *
- * The same seed gives the same numbers on every machine. A generator belongs to one thread
- * at a time. Threads that draw at the same time have a generator each, with a seed from
- * prng_child_seed().
+ * The same seed gives the same numbers on every machine. A generator is a variable of the program,
+ * and nothing has to be freed:
+ *
+ *    struct prng prng = prng_start(seed);
+ *    double number = prng_next_double(&prng);
+ *
+ * It belongs to one thread at a time. Threads that draw at the same time have a generator each,
+ * with a seed from prng_child_seed(). A copy of a generator gives the same numbers as the first
+ * one from there on.
  *
  * The functions that can refuse a call say why: prng_status_codes.h has every answer. Nothing
  * changes then, not even the generator.
+ *
+ * A generator of zeros, such as one of a struct that was only cleared, was never started, and gives
+ * no number. In each function, it is the same mistake as a NULL.
  *
  * The numbers aren't for secrets, such as keys and passwords, nor for a draw that somebody
  * has a reason to guess: a few outputs are enough to calculate all the others.
@@ -52,15 +61,29 @@
 #include "prng_status_codes.h"
 
 /**
+ * The number of words in the state of a generator.
+ */
+#define PRNG_STATE_WORDS 4
+
+/**
  * What prng_next_below() gives when it has no number. It is never a draw, because a draw is
  * below its limit, and no limit is above this value.
  */
 #define PRNG_NO_NUMBER UINT64_MAX
 
 /**
- * A generator. prng_create() makes it, and prng_destroy() frees it.
+ * A generator between two numbers. prng_start() makes it. The fields are for the library only.
  */
-struct prng;
+struct prng {
+
+  /**
+   * The state, which is s in figure 4 of the paper. No generator that was started has four zeros,
+   * so four of them say that nobody started it.
+   *
+   * @var uint64_t state[PRNG_STATE_WORDS].
+   */
+  uint64_t state[PRNG_STATE_WORDS];
+};
 
 /**
  * The entries that prng_sample_weighted() draws from, and their weights.
@@ -98,38 +121,15 @@ struct prng_weighted_pool {
 };
 
 /**
- * Create a generator.
+ * Start a generator. To start one again, give it a new value.
  *
  * @param uint64_t seed
  *   The seed. Every number is a good one.
  *
- * @return struct prng*
- *   The generator, which prng_destroy() frees. NULL when the memory is missing.
- */
-struct prng* prng_create(uint64_t seed);
-
-/**
- * Free a generator.
- *
- * @param struct prng *prng
- *   The generator. NULL is allowed, and nothing happens then.
- */
-void prng_destroy(struct prng *prng);
-
-/**
- * Start a generator anew, as if prng_create() had just made it with this seed.
- *
- * It needs no memory, so one generator can serve many streams.
- *
- * @param struct prng *prng
+ * @return struct prng
  *   The generator.
- * @param uint64_t seed
- *   The seed. Every number is a good one.
- *
- * @return enum prng_status
- *   PRNG_OK. PRNG_BAD_ARGUMENT without a generator.
  */
-enum prng_status prng_seed(struct prng *prng, uint64_t seed);
+struct prng prng_start(uint64_t seed);
 
 /**
  * Draw a number of 64 bits: one step of xoshiro256**, as figure 4 of the paper has it.
@@ -138,8 +138,8 @@ enum prng_status prng_seed(struct prng *prng, uint64_t seed);
  *   The generator.
  *
  * @return uint64_t
- *   The number. Without a generator it is 0, and nothing tells that from a draw: every
- *   number of 64 bits is a good one.
+ *   The number. Without a generator, and for one that nobody started, it is 0, and nothing tells
+ *   that from a draw: every number of 64 bits is a good one.
  */
 uint64_t prng_next(struct prng *prng);
 
@@ -153,7 +153,7 @@ uint64_t prng_next(struct prng *prng);
  *   The generator.
  *
  * @return double
- *   The number. NaN without a generator.
+ *   The number. NaN without a generator, and for one that nobody started.
  */
 double prng_next_double(struct prng *prng);
 
@@ -171,7 +171,8 @@ double prng_next_double(struct prng *prng);
  *   The limit: the number is from 0 to limit - 1.
  *
  * @return uint64_t
- *   The number. PRNG_NO_NUMBER without a generator, and for a limit of 0.
+ *   The number. PRNG_NO_NUMBER without a generator, for one that nobody started, and for a limit of
+ *   0.
  */
 uint64_t prng_next_below(struct prng *prng, uint64_t limit);
 
@@ -208,7 +209,7 @@ uint64_t prng_next_below(struct prng *prng, uint64_t limit);
  *
  * @return enum prng_status
  *   PRNG_OK.
- *   PRNG_BAD_ARGUMENT for a NULL argument.
+ *   PRNG_BAD_ARGUMENT for a NULL argument, and for a generator that nobody started.
  *   PRNG_TOO_LARGE for a pool that is larger than any memory.
  *   PRNG_TOO_FEW_ENTRIES for a sample larger than the pool.
  */
@@ -255,8 +256,8 @@ enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, 
  *
  * @return enum prng_status
  *   PRNG_OK.
- *   PRNG_BAD_ARGUMENT for a NULL argument or array, for an entry that isn't an index into the
- *   weights, and for a weight of an entry that is negative.
+ *   PRNG_BAD_ARGUMENT for a NULL argument or array, for a generator that nobody started, for an
+ *   entry that isn't an index into the weights, and for a weight of an entry that is negative.
  *   PRNG_NOT_FINITE for a weight of an entry that is NaN or infinite. PRNG_TOO_LARGE for entries
  *   whose weights have a sum above DBL_MAX / 2, and for an array that is larger than any memory.
  *   PRNG_TOO_FEW_ENTRIES when fewer entries have a weight above 0 than the sample needs.
@@ -289,8 +290,8 @@ enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weigh
  *
  * @return enum prng_status
  *   PRNG_OK.
- *   PRNG_BAD_ARGUMENT for a NULL argument, and for an item_size of 0.
- *   PRNG_TOO_LARGE for an array that is larger than any memory.
+ *   PRNG_BAD_ARGUMENT for a NULL argument, for a generator that nobody started, and for an
+ *   item_size of 0. PRNG_TOO_LARGE for an array that is larger than any memory.
  */
 enum prng_status prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size);
 

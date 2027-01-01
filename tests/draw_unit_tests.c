@@ -18,7 +18,7 @@
  * @brief The unit tests of prng_next_double() and prng_next_below().
  *
  * No seed is known that gives an output at the exact edge of a rule. So some of these tests
- * write the state that gives it, with the header of src/. generator_unit_tests.c says where
+ * write the state that gives it. generator_unit_tests.c says where
  * the known draws come from.
  */
 
@@ -27,7 +27,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <test.h>
-#include "../src/generator.h"
+#include "../include/prng.h"
 #include "draw_unit_tests.h"
 #include "next_output.h"
 
@@ -232,13 +232,12 @@ static int check_double(const struct double_case *value) {
  *   0 when the check passed, otherwise 1.
  */
 static int check_known_doubles(void) {
-  struct prng *prng = prng_create(42);
+  struct prng prng = prng_start(42);
   int wrong_count = 0;
   for (size_t i = 0; i < sizeof(known_doubles) / sizeof(known_doubles[0]); i++) {
-    double number = prng_next_double(prng);
+    double number = prng_next_double(&prng);
     wrong_count += (number == known_doubles[i]) ? 0 : 1;
   }
-  prng_destroy(prng);
   return unit_test_report("prng_next_double()", wrong_count == 0, "the first doubles are the known ones");
 }
 
@@ -283,14 +282,13 @@ static int check_edge(const struct edge_case *edge) {
  *   0 when the check passed, otherwise 1.
  */
 static int check_known_draws(const struct known_draws *known) {
-  struct prng *prng = prng_create(42);
+  struct prng prng = prng_start(42);
   int wrong_count = 0;
   for (size_t i = 0; i < DRAW_COUNT; i++) {
-    uint64_t drawn = prng_next_below(prng, known->limit);
+    uint64_t drawn = prng_next_below(&prng, known->limit);
     wrong_count += (drawn == known->draws[i]) ? 0 : 1;
   }
-  uint64_t output = prng_next(prng);
-  prng_destroy(prng);
+  uint64_t output = prng_next(&prng);
   return unit_test_report(known->name, wrong_count == 0 && output == known->next_output, "they are the known ones");
 }
 

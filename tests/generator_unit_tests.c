@@ -176,8 +176,8 @@ static bool gives_outputs(struct prng *prng, const uint64_t *expected) {
 }
 
 /**
- * Check the first outputs of a seed: from a new generator, and from the same one after
- * prng_seed().
+ * Check the first outputs of a seed: from a new generator, and from the same one when it was
+ * started again.
  *
  * @param const struct known_outputs *known
  *   The seed and its outputs.
@@ -186,13 +186,12 @@ static bool gives_outputs(struct prng *prng, const uint64_t *expected) {
  *   The number of failed checks.
  */
 static int check_seed(const struct known_outputs *known) {
-  struct prng *prng = prng_create(known->seed);
-  bool is_right = gives_outputs(prng, known->outputs);
+  struct prng prng = prng_start(known->seed);
+  bool is_right = gives_outputs(&prng, known->outputs);
   int failures = unit_test_report(known->name, is_right, "a new generator gives its known outputs");
-  enum prng_status status = prng_seed(prng, known->seed);
-  is_right = gives_outputs(prng, known->outputs);
-  prng_destroy(prng);
-  return failures + unit_test_report(known->name, status == PRNG_OK && is_right, "a used generator gives them after prng_seed()");
+  prng = prng_start(known->seed);
+  is_right = gives_outputs(&prng, known->outputs);
+  return failures + unit_test_report(known->name, is_right, "a used generator gives them after a new start");
 }
 
 /**
@@ -203,14 +202,28 @@ static int check_seed(const struct known_outputs *known) {
  *   0 when the check passed, otherwise 1.
  */
 static int check_long_run(void) {
-  struct prng *prng = prng_create(42);
+  struct prng prng = prng_start(42);
   uint64_t mixed = 0;
   for (int i = 0; i < LONG_RUN; i++) {
     uint64_t rotated = num_rotate_left64(mixed, 1);
-    mixed = rotated ^ prng_next(prng);
+    mixed = rotated ^ prng_next(&prng);
   }
-  prng_destroy(prng);
   return unit_test_report("prng_next()", mixed == UINT64_C(0x9957c03c2e74397c), "a million outputs are right");
+}
+
+/**
+ * Check that a copy of a generator goes on as the first one does, and that neither one changes the
+ * other.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_copy(void) {
+  struct prng prng = prng_start(42);
+  struct prng copy = prng;
+  bool is_first_right = gives_outputs(&prng, known_seeds[1].outputs);
+  bool is_copy_right = gives_outputs(&copy, known_seeds[1].outputs);
+  return unit_test_report("struct prng", is_first_right && is_copy_right, "a copy gives the same outputs");
 }
 
 /** {@inheritdoc} */
@@ -225,5 +238,6 @@ int run_generator_unit_tests(void) {
     failures += unit_test_report("prng_child_seed()", seed == known->expected, known->name);
   }
   failures += check_long_run();
+  failures += check_copy();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

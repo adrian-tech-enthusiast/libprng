@@ -22,7 +22,8 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
   weight, such as songs of which some are played more often.
 - **Shuffle any type:** `prng_shuffle()` shuffles an array of any entry size in place, in blocks of
   32 bytes, and allocates nothing.
-- **Seeding again without memory:** `prng_seed()` starts a generator anew.
+- **No memory:** a generator is a variable of your program. Nothing is allocated, and nothing has to
+  be freed.
 - **A reason for each refusal:** a function that refuses a call says why, and changes nothing. There
   is a sentence for each reason.
 
@@ -34,7 +35,7 @@ reason to guess, such as a raffle. A few outputs are enough to calculate all the
 | Source | What the library takes from it | Where |
 |---|---|---|
 | David Blackman and Sebastiano Vigna, [Scrambled Linear Pseudorandom Number Generators](https://doi.org/10.1145/3460772) (ACM Transactions on Mathematical Software, 2021; also on [arXiv](https://arxiv.org/abs/1805.01407)), figure 4 and tables 2 and 3, and [their code](https://prng.di.unimi.it/xoshiro256starstar.c) (2018) | the generator xoshiro256\*\* and its constants | `prng_next()` |
-| the same paper, section 5.3 | a seed of 64 bits fills the state through SplitMix | `prng_create()`, `prng_seed()` |
+| the same paper, section 5.3 | a seed of 64 bits fills the state through SplitMix | `prng_start()` |
 | Sebastiano Vigna, [SplitMix64](https://prng.di.unimi.it/splitmix.c), his code (2015) | each output of it, and its constants | `prng_child_seed()` |
 | Sebastiano Vigna, [A PRNG shootout](https://prng.di.unimi.it/), "Generating uniform doubles in the unit interval" | the upper 53 bits of an output become a `double` | `prng_next_double()` |
 | Daniel Lemire, [Fast Random Integer Generation in an Interval](https://doi.org/10.1145/3230636) (ACM Transactions on Modeling and Computer Simulation, 2019; also on [arXiv](https://arxiv.org/abs/1805.10941)), section 3.1 | algorithm 3, the one of OpenBSD: it rejects the lowest outputs, so every number is equally likely | `prng_next_below()` |
@@ -53,11 +54,7 @@ What is different:
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. This library comes first:
-
-| Library | Version | What it does here |
-|---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.3.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.3.0) or later | gives the memory, and lets your program replace where it comes from |
+You need a C compiler, such as `gcc` or `clang`. The library uses nothing but C's own library.
 
 The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program that
 uses libprng doesn't need it:
@@ -92,11 +89,10 @@ version 3.2.0:
    ldconfig -p | grep libprng.so
    ```
 
-To put the library into your program instead, download `libprng.a` from the same release, and
-`liballocator.a` from the one of liballocator, and link them in this order:
+To put the library into your program instead, link `libprng.a` from the same release:
 
 ```bash
-gcc -o my_program my_program.c libprng.a liballocator.a
+gcc -o my_program my_program.c libprng.a
 ```
 
 To build the library yourself, clone the repository, run `.github/build.sh`, and then
@@ -106,7 +102,7 @@ To build the library yourself, clone the repository, run `.github/build.sh`, and
 
 ### Example 1: draw numbers
 
-It makes a generator, draws from it, and derives the seed of a second stream:
+It starts a generator, draws from it, and derives the seed of a second stream:
 
 ```c
 #include <inttypes.h>
@@ -116,22 +112,16 @@ It makes a generator, draws from it, and derives the seed of a second stream:
 #include <prng.h>
 
 int main(void) {
-  // A generator seeded with 42; any 64-bit seed works.
-  struct prng *prng = prng_create(42);
-  if (prng == NULL) {
-    fprintf(stderr, "Failed to create the generator.\n");
-    return EXIT_FAILURE;
-  }
+  // A generator that starts with the seed 42; any 64-bit seed works.
+  struct prng prng = prng_start(42);
 
   // The raw 64-bit output, a double in [0, 1), and an integer in [0, 6).
-  uint64_t raw = prng_next(prng);
-  double uniform = prng_next_double(prng);
-  uint64_t die_roll = prng_next_below(prng, 6);
+  uint64_t raw = prng_next(&prng);
+  double uniform = prng_next_double(&prng);
+  uint64_t die_roll = prng_next_below(&prng, 6);
   printf("raw output:    %" PRIx64 "\n", raw);
   printf("double:        %.17g\n", uniform);
   printf("die roll:      %" PRIu64 "\n", die_roll);
-
-  prng_destroy(prng);
 
   // Any thread can derive the seed of its own stream from the same seed.
   uint64_t stream_seed = prng_child_seed(42, 1);
@@ -166,11 +156,8 @@ int main(void) {
     participants[i] = i + 1;
   }
 
-  // Without memory there is no generator, and prng_sample() refuses the call then. So one
-  // question about the status is enough.
-  struct prng *prng = prng_create(42);
-  enum prng_status status = prng_sample(prng, participants, 10, 5);
-  prng_destroy(prng);
+  struct prng prng = prng_start(42);
+  enum prng_status status = prng_sample(&prng, participants, 10, 5);
   if (status != PRNG_OK) {
     const char *reason = prng_status_text(status);
     fprintf(stderr, "%s\n", reason);
@@ -221,10 +208,8 @@ int main(void) {
     .entry_count = 4,
   };
 
-  // Without a generator, prng_sample_weighted() refuses the call.
-  struct prng *prng = prng_create(42);
-  enum prng_status status = prng_sample_weighted(prng, &pool, 2);
-  prng_destroy(prng);
+  struct prng prng = prng_start(42);
+  enum prng_status status = prng_sample_weighted(&prng, &pool, 2);
   if (status != PRNG_OK) {
     return EXIT_FAILURE;
   }
@@ -258,10 +243,8 @@ It shuffles an array of names, and any other entry size works the same way:
 int main(void) {
   const char *names[] = {"Ana", "Ben", "Carla", "Dario"};
 
-  // Without a generator, prng_shuffle() refuses the call.
-  struct prng *prng = prng_create(42);
-  enum prng_status status = prng_shuffle(prng, names, 4, sizeof(names[0]));
-  prng_destroy(prng);
+  struct prng prng = prng_start(42);
+  enum prng_status status = prng_shuffle(&prng, names, 4, sizeof(names[0]));
   if (status != PRNG_OK) {
     return EXIT_FAILURE;
   }
@@ -274,10 +257,10 @@ It prints `The shuffled names are Dario, Ben, Ana and Carla.`
 
 ### Compiling
 
-Save an example as `my_program.c`, and link it with both libraries:
+Save an example as `my_program.c`, and link it with the library:
 
 ```bash
-gcc -o my_program my_program.c -lprng -lallocator
+gcc -o my_program my_program.c -lprng
 ```
 
 ## API
@@ -286,12 +269,10 @@ Each function of [`include/prng.h`](include/prng.h) is described there:
 
 | Function | What it does |
 |---|---|
-| `struct prng* prng_create(uint64_t seed)` | creates a generator, or gives `NULL` when the memory is missing |
-| `void prng_destroy(struct prng *prng)` | frees a generator; `NULL` does nothing |
-| `enum prng_status prng_seed(struct prng *prng, uint64_t seed)` | starts a generator anew, without any memory |
-| `uint64_t prng_next(struct prng *prng)` | draws a number of 64 bits; 0 without a generator |
-| `double prng_next_double(struct prng *prng)` | draws a number in [0, 1), a multiple of 2^-53; NaN without a generator |
-| `uint64_t prng_next_below(struct prng *prng, uint64_t limit)` | draws a whole number in [0, `limit`), each one with the same chance; `PRNG_NO_NUMBER` without a generator, and for a limit of 0 |
+| `struct prng prng_start(uint64_t seed)` | starts a generator, or starts one again |
+| `uint64_t prng_next(struct prng *prng)` | draws a number of 64 bits; 0 without a generator, and for one that nobody started |
+| `double prng_next_double(struct prng *prng)` | draws a number in [0, 1), a multiple of 2^-53; NaN without a generator, and for one that nobody started |
+| `uint64_t prng_next_below(struct prng *prng, uint64_t limit)` | draws a whole number in [0, `limit`), each one with the same chance; `PRNG_NO_NUMBER` without a generator, for one that nobody started, and for a limit of 0 |
 | `enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size)` | moves `sample_size` entries, drawn at random, to the beginning of the pool |
 | `enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size)` | does what `prng_sample()` does, with a chance by weight; the entries are indexes into the weights |
 | `enum prng_status prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size)` | shuffles an array of any type in place |
@@ -301,8 +282,10 @@ The header also has:
 
 | Name | What it is |
 |---|---|
+| `struct prng` | A generator. Its fields are for the library only. |
 | `struct prng_weighted_pool` | What `prng_sample_weighted()` draws from: `const double *weights`, `size_t weight_count`, `size_t *entries` and `size_t entry_count`. |
 | `PRNG_NO_NUMBER` | What `prng_next_below()` gives when it has no number: `UINT64_MAX`, which is larger than every draw. |
+| `PRNG_STATE_WORDS` | How many words the state of a generator has: 4. |
 
 [`include/prng_status_codes.h`](include/prng_status_codes.h) has every answer, and
 `prng_status_text()`, which gives the sentence for one. After a refusal nothing has changed, not
@@ -321,19 +304,19 @@ are `15780b2e0c2ec716`, `6104d9866d113a7e`, `ae17533239e499a1`, `ecb8ad4703b360a
 | File | What it does |
 |---|---|
 | `seed.c` | makes the seed of each stream from one seed, with SplitMix64 |
-| `generator.c` | creates a generator and seeds it, and draws a number of 64 bits, a `double`, or a whole number below a limit, with xoshiro256\*\* |
+| `generator.c` | starts a generator, says whether somebody has started one, and draws a number of 64 bits, a `double`, or a whole number below a limit, with xoshiro256\*\* |
 | `array.c` | says whether an array of a size can exist, and exchanges two entries of a pool |
 | `sample.c` | draws entries of a pool, each one with the same chance |
 | `weighted_sample.c` | draws entries of a pool, each one with a chance by its weight |
 | `shuffle.c` | shuffles an array of any type |
 | `status_codes.c` | the sentence for each answer |
 
-A file calls only those above it. `generator.h` says what a generator holds.
+A file calls only those above it.
 
 **The way of a sample:** `prng_sample()` asks `array.c` whether the pool can exist. For each entry
 of the sample, `generator.c` draws a whole number below the number of entries that are left, and
 `array.c` exchanges the drawn entry with the first of them. The state of the generator came from
-`seed.c`, when your program created it or seeded it.
+`seed.c`, when your program started it.
 
 ## Upgrading
 
