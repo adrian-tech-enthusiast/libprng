@@ -56,11 +56,12 @@ struct status_test {
  */
 static const struct status_test status_tests[] = {
   {"the sentence for PRNG_OK", PRNG_OK, "It worked."},
-  {"the sentence for PRNG_BAD_ARGUMENT", PRNG_BAD_ARGUMENT, "The call is wrong: a pointer is NULL, nobody started the generator, an entry has the size 0 or isn't an index into the weights, or a weight is negative."},
-  {"the sentence for PRNG_NOT_FINITE", PRNG_NOT_FINITE, "A weight is NaN or infinite."},
-  {"the sentence for PRNG_TOO_LARGE", PRNG_TOO_LARGE, "An array is larger than any memory, or the sum of the weights is above DBL_MAX / 2."},
+  {"the sentence for PRNG_BAD_ARGUMENT", PRNG_BAD_ARGUMENT, "The call is wrong: a pointer is NULL, nobody started the generator, an entry has the size 0 or isn't an index into the weights, a weight is negative, or a maximum isn't above its minimum."},
+  {"the sentence for PRNG_NOT_FINITE", PRNG_NOT_FINITE, "A weight or a limit is NaN or infinite."},
+  {"the sentence for PRNG_TOO_LARGE", PRNG_TOO_LARGE, "An array is larger than any memory, the sum of the weights is above DBL_MAX / 2, or the distance of two limits is infinite."},
   {"the sentence for PRNG_TOO_FEW_ENTRIES", PRNG_TOO_FEW_ENTRIES, "The sample is larger than the pool, or than the number of entries with a weight above 0."},
-  {"the sentence for the number behind them", (enum prng_status)(PRNG_TOO_FEW_ENTRIES + 1), "This number is no status of libprng."},
+  {"the sentence for PRNG_CALLBACK_FAILED", PRNG_CALLBACK_FAILED, "The generator of the program gave a number that isn't in [0, 1)."},
+  {"the sentence for the number behind them", (enum prng_status)(PRNG_CALLBACK_FAILED + 1), "This number is no status of libprng."},
   {"the sentence for the number before them", (enum prng_status)-1, "This number is no status of libprng."},
 };
 

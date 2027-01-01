@@ -21,6 +21,7 @@
 #include <stddef.h>
 #include <test.h>
 #include "draw_unit_tests.h"
+#include "fill_unit_tests.h"
 #include "generator_unit_tests.h"
 #include "places_unit_tests.h"
 #include "refusal_unit_tests.h"
@@ -39,6 +40,7 @@ int main(void) {
   static const struct unit_test_group groups[] = {
     {"the seeds and the outputs", run_generator_unit_tests},
     {"the draws of one number", run_draw_unit_tests},
+    {"an array between two limits", run_fill_unit_tests},
     {"the samples", run_sample_unit_tests},
     {"the samples by weight", run_weighted_sample_unit_tests},
     {"the samples without a pool", run_places_unit_tests},

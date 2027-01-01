@@ -25,10 +25,12 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
 - **Shuffle any type:** `prng_shuffle()` shuffles an array of any entry size in place, in blocks of
   32 bytes. `prng_shuffle_sizes()` and `prng_shuffle_doubles()` know the size of an entry already.
 - **Fits other libraries:** a function that asks for random numbers takes `prng_uniform` as it is.
+- **Random numbers between two limits:** `prng_fill_between()` fills an array with them, from this
+  generator or from one of your own.
 - **No memory:** a generator is a variable of your program. Nothing is allocated, and nothing has to
   be freed.
-- **A reason for each refusal:** a function that refuses a call says why, and changes nothing. There
-  is a sentence for each reason.
+- **A reason for each refusal:** a function that refuses a call says why, and there is a sentence
+  for each reason.
 
 **The numbers aren't for secrets,** such as keys and passwords, nor for a draw that somebody has a
 reason to guess, such as a raffle. A few outputs are enough to calculate all the others.
@@ -64,7 +66,7 @@ uses libprng doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.9.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.9.0) or later | rotates and mixes the bits of a word |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.9.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.9.0) or later | rotates and mixes the bits of a word, and checks a random number |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest), and
 `.github/build.sh` fetches it.
@@ -95,7 +97,7 @@ version 3.2.0:
 To put the library into your program instead, link `libprng.a` from the same release:
 
 ```bash
-gcc -o my_program my_program.c libprng.a
+gcc -o my_program my_program.c libprng.a -lm
 ```
 
 To build the library yourself, clone the repository, run `.github/build.sh`, and then
@@ -255,6 +257,32 @@ It prints `The shuffled names are Dario, Ben, Ana and Carla.`
 For an array of `size_t` or `double`, take `prng_shuffle_sizes()` or `prng_shuffle_doubles()`. They
 need no size of an entry, which could change places with the count.
 
+### Example 5: fill an array with random numbers between two limits
+
+It gives the weights of a small model their first values, from -0.1 up to 0.1:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <prng.h>
+
+int main(void) {
+  double weights[4];
+  struct prng prng = prng_start(42);
+  enum prng_status status = prng_fill_between(prng_uniform, &prng, -0.1, 0.1, weights, 4);
+  if (status != PRNG_OK) {
+    return EXIT_FAILURE;
+  }
+  printf("%.4f %.4f %.4f %.4f\n", weights[0], weights[1], weights[2], weights[3]);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints `-0.0832 -0.0242 0.0360 0.0849`
+
+The first two arguments are the generator: a function that gives numbers from 0 to 1, and what it
+gets. So the numbers can also come from a generator of your own.
+
 ### Compiling
 
 Save an example as `my_program.c`, and link it with the library:
@@ -275,6 +303,7 @@ Each function of [`include/prng.h`](include/prng.h) is described there:
 | `double prng_next_double(struct prng *prng)` | draws a number in [0, 1), a multiple of 2^-53; NaN without a generator, and for one that nobody started |
 | `double prng_uniform(void *generator)` | does the same in the form that other libraries ask for |
 | `uint64_t prng_next_below(struct prng *prng, uint64_t limit)` | draws a whole number in [0, `limit`), each one with the same chance; `PRNG_NO_NUMBER` without a generator, for one that nobody started, and for a limit of 0 |
+| `enum prng_status prng_fill_between(prng_uniform_function uniform, void *context, double minimum, double maximum, double *values_out, size_t count)` | fills an array with random numbers between two limits |
 | `enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size)` | moves `sample_size` entries, drawn at random, to the beginning of the pool |
 | `enum prng_status prng_sample_places(struct prng *prng, size_t place_count, size_t *places_out, size_t sample_size)` | draws places of an array, and needs no pool |
 | `enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size)` | does what `prng_sample()` does, with a chance by weight; the entries are indexes into the weights |
@@ -290,12 +319,14 @@ The header also has:
 |---|---|
 | `struct prng` | A generator. Its fields are for the library only. |
 | `struct prng_weighted_pool` | What `prng_sample_weighted()` draws from: `const double *weights`, `size_t weight_count`, `size_t *entries` and `size_t entry_count`. |
+| `prng_uniform_function` | The type of a generator for `prng_fill_between()`: `double (*)(void *context)`. |
 | `PRNG_NO_NUMBER` | What `prng_next_below()` gives when it has no number: `UINT64_MAX`, which is larger than every draw. |
 | `PRNG_STATE_WORDS` | How many words the state of a generator has: 4. |
 
 [`include/prng_status_codes.h`](include/prng_status_codes.h) has every answer, and
 `prng_status_text()`, which gives the sentence for one. After a refusal nothing has changed, not
-even the generator.
+even the generator. Only `prng_fill_between()` can stop in the middle, when the generator
+gives a wrong number.
 
 A generator has 2^64 seeds. So right after a seed, not every order of more than 20 entries can come
 up, and not every ordered sample of 10 out of 100.
@@ -315,6 +346,7 @@ are `15780b2e0c2ec716`, `6104d9866d113a7e`, `ae17533239e499a1`, `ecb8ad4703b360a
 | `sample.c` | draws entries of a pool, or places of an array, each one with the same chance |
 | `weighted_sample.c` | draws entries of a pool or places of an array, each one with a chance by its weight |
 | `shuffle.c` | shuffles an array of any type |
+| `fill.c` | fills an array with random numbers between two limits |
 | `status_codes.c` | the sentence for each answer |
 
 A file calls only those above it.

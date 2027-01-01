@@ -22,7 +22,8 @@
 #define PRNG_STATUS_CODES_H
 
 /**
- * How a call ended. After a refusal, nothing has changed, not even the generator.
+ * How a call ended. After a refusal, nothing has changed, not even the generator. Only after
+ * PRNG_CALLBACK_FAILED, the values before the wrong number are new.
  */
 enum prng_status {
 
@@ -33,17 +34,19 @@ enum prng_status {
 
   /**
    * The call is wrong: a pointer is NULL, nobody started the generator, an entry has the size 0, an
-   * entry of a pool isn't an index into the weights, or a weight is negative.
+   * entry of a pool isn't an index into the weights, a weight is negative, or a maximum isn't above
+   * its minimum.
    */
   PRNG_BAD_ARGUMENT = 1,
 
   /**
-   * A weight is NaN or infinite.
+   * A weight or a limit is NaN or infinite.
    */
   PRNG_NOT_FINITE = 2,
 
   /**
-   * An array is larger than any memory, or the sum of the weights is above DBL_MAX / 2.
+   * An array is larger than any memory, the sum of the weights is above DBL_MAX / 2, or two limits
+   * have an infinite distance.
    */
   PRNG_TOO_LARGE = 3,
 
@@ -51,6 +54,11 @@ enum prng_status {
    * The sample is larger than the pool, or than the number of entries with a weight above 0.
    */
   PRNG_TOO_FEW_ENTRIES = 4,
+
+  /**
+   * The generator of the program gave a number that isn't in [0, 1).
+   */
+  PRNG_CALLBACK_FAILED = 5,
 };
 
 /**

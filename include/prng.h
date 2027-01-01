@@ -28,7 +28,8 @@
  * there on.
  *
  * The functions that can refuse a call say why: prng_status_codes.h has every answer. Nothing
- * changes then, not even the generator.
+ * changes then, not even the generator. Only prng_fill_between() can stop in the middle, when the
+ * generator of the program gives a wrong number.
  *
  * A generator of zeros, such as one of a struct that was only cleared, was never started, and gives
  * no number. In each function, it is the same mistake as a NULL.
@@ -203,6 +204,50 @@ double prng_uniform(void *generator);
  *   0.
  */
 uint64_t prng_next_below(struct prng *prng, uint64_t limit);
+
+/**
+ * A generator of random numbers that belongs to the program: each call gives the next number, 0 or
+ * more and less than 1. prng_uniform() is one.
+ *
+ * @param void *context
+ *   What the program gave with the function, such as the state of its generator.
+ *
+ * @return double
+ *   The number.
+ */
+typedef double (*prng_uniform_function)(void *context);
+
+/**
+ * Fill an array with random numbers between two limits: minimum + number * (maximum - minimum) for
+ * each number of the generator, from the first value on.
+ *
+ * It takes any generator, so a library can fill its arrays with the one of its caller. With a
+ * struct prng, the first two arguments are prng_uniform and its address.
+ *
+ * @param prng_uniform_function uniform
+ *   The generator.
+ * @param void *context
+ *   What the generator gets. It may be NULL when the generator needs nothing.
+ * @param double minimum
+ *   The lower limit, which can come up.
+ * @param double maximum
+ *   The upper limit, which never comes up, also when a sum is rounded up to it: the next number
+ *   below it stands there then. Its distance from the minimum is above 0 and finite.
+ * @param double *values_out
+ *   Receives the numbers.
+ * @param size_t count
+ *   How many.
+ *
+ * @return enum prng_status
+ *   PRNG_OK.
+ *   PRNG_BAD_ARGUMENT for no generator or no array, and for a maximum that isn't above the minimum.
+ *   PRNG_NOT_FINITE for a limit that is NaN or infinite.
+ *   PRNG_TOO_LARGE for limits whose distance is infinite.
+ *   PRNG_CALLBACK_FAILED when the generator gives a number that isn't in [0, 1). The values before
+ *   it are new then, and the others are as they were. The numbers up to it are taken from the
+ *   generator.
+ */
+enum prng_status prng_fill_between(prng_uniform_function uniform, void *context, double minimum, double maximum, double *values_out, size_t count);
 
 /**
  * Draw several entries of a pool. Each draw takes one of the entries that are left, and all
