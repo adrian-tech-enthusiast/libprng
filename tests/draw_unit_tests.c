@@ -229,16 +229,21 @@ static int check_double(const struct double_case *value) {
  * Check the first doubles of a seed. Each one takes one output.
  *
  * @return int
- *   0 when the check passed, otherwise 1.
+ *   The number of failed checks.
  */
 static int check_known_doubles(void) {
   struct prng prng = prng_start(42);
+  struct prng twin = prng;
   int wrong_count = 0;
+  int wrong_uniform_count = 0;
   for (size_t i = 0; i < sizeof(known_doubles) / sizeof(known_doubles[0]); i++) {
     double number = prng_next_double(&prng);
     wrong_count += (number == known_doubles[i]) ? 0 : 1;
+    double uniform = prng_uniform(&twin);
+    wrong_uniform_count += (uniform == known_doubles[i]) ? 0 : 1;
   }
-  return unit_test_report("prng_next_double()", wrong_count == 0, "the first doubles are the known ones");
+  int failures = unit_test_report("prng_next_double()", wrong_count == 0, "the first doubles are the known ones");
+  return failures + unit_test_report("prng_uniform()", wrong_uniform_count == 0, "the first doubles are the known ones");
 }
 
 /**

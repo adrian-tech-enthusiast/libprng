@@ -24,6 +24,7 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
   with a pool.
 - **Shuffle any type:** `prng_shuffle()` shuffles an array of any entry size in place, in blocks of
   32 bytes. `prng_shuffle_sizes()` and `prng_shuffle_doubles()` know the size of an entry already.
+- **Fits other libraries:** a function that asks for random numbers takes `prng_uniform` as it is.
 - **No memory:** a generator is a variable of your program. Nothing is allocated, and nothing has to
   be freed.
 - **A reason for each refusal:** a function that refuses a call says why, and changes nothing. There
@@ -272,6 +273,7 @@ Each function of [`include/prng.h`](include/prng.h) is described there:
 | `struct prng prng_start_stream(uint64_t seed, uint64_t index)` | starts the generator of stream `index` |
 | `uint64_t prng_next(struct prng *prng)` | draws a number of 64 bits; 0 without a generator, and for one that nobody started |
 | `double prng_next_double(struct prng *prng)` | draws a number in [0, 1), a multiple of 2^-53; NaN without a generator, and for one that nobody started |
+| `double prng_uniform(void *generator)` | does the same in the form that other libraries ask for |
 | `uint64_t prng_next_below(struct prng *prng, uint64_t limit)` | draws a whole number in [0, `limit`), each one with the same chance; `PRNG_NO_NUMBER` without a generator, for one that nobody started, and for a limit of 0 |
 | `enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size)` | moves `sample_size` entries, drawn at random, to the beginning of the pool |
 | `enum prng_status prng_sample_places(struct prng *prng, size_t place_count, size_t *places_out, size_t sample_size)` | draws places of an array, and needs no pool |
