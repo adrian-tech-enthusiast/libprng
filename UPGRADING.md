@@ -26,6 +26,7 @@ These are shorter now. The old way works as before, and gives the same numbers:
 | the same pool with weights, and `prng_sample_weighted()` | `prng_sample_weighted_places(&prng, weights, weight_count, places, sample_size)` |
 | `prng_child_seed(seed, index)`, and a generator with that seed | `prng_start_stream(seed, index)` |
 | a function of your own around `prng_next_double()`, for another library | `prng_uniform`, as it is |
+| a loop with `minimum + prng_next_double(prng) * (maximum - minimum)` | `prng_fill_between(prng_uniform, &prng, minimum, maximum, values, count)` |
 
 A generator before and after:
 

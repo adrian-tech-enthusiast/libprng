@@ -26,13 +26,15 @@ const char* prng_status_text(enum prng_status status) {
     case PRNG_OK:
       return "It worked.";
     case PRNG_BAD_ARGUMENT:
-      return "The call is wrong: a pointer is NULL, nobody started the generator, an entry has the size 0 or isn't an index into the weights, or a weight is negative.";
+      return "The call is wrong: a pointer is NULL, nobody started the generator, an entry has the size 0 or isn't an index into the weights, a weight is negative, or a maximum isn't above its minimum.";
     case PRNG_NOT_FINITE:
-      return "A weight is NaN or infinite.";
+      return "A weight or a limit is NaN or infinite.";
     case PRNG_TOO_LARGE:
-      return "An array is larger than any memory, or the sum of the weights is above DBL_MAX / 2.";
+      return "An array is larger than any memory, the sum of the weights is above DBL_MAX / 2, or the distance of two limits is infinite.";
     case PRNG_TOO_FEW_ENTRIES:
       return "The sample is larger than the pool, or than the number of entries with a weight above 0.";
+    case PRNG_CALLBACK_FAILED:
+      return "The generator of the program gave a number that isn't in [0, 1).";
     default:
       return "This number is no status of libprng.";
   }
