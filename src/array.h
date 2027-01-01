@@ -22,6 +22,7 @@
 #ifndef ARRAY_H
 #define ARRAY_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 /**
@@ -33,11 +34,11 @@
  * @param size_t item_size
  *   The size of an entry in bytes, at least 1.
  *
- * @return int
- *   1 when it can, otherwise 0: no array has more than PTRDIFF_MAX bytes, because two
+ * @return bool
+ *   true when it can; otherwise false: no array has more than PTRDIFF_MAX bytes, because two
  *   pointers into it couldn't be subtracted then.
  */
-int prng_internal_array_is_possible(size_t count, size_t item_size);
+bool prng_internal_array_is_possible(size_t count, size_t item_size);
 
 /**
  * Let two entries of a pool change places.

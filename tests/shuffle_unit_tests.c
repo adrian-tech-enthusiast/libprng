@@ -127,11 +127,11 @@ static int check_known_order(const struct known_order *known) {
   size_t entries[LARGEST_KNOWN_COUNT];
   fill_entries(entries, LARGEST_KNOWN_COUNT);
   struct prng *prng = prng_create(known->seed);
-  int status = prng_shuffle(prng, entries, known->count, sizeof(*entries));
+  enum prng_status status = prng_shuffle(prng, entries, known->count, sizeof(*entries));
   uint64_t output = prng_next(prng);
   prng_destroy(prng);
   int difference = memcmp(entries, known->expected, LARGEST_KNOWN_COUNT * sizeof(entries[0]));
-  return unit_test_report(known->name, status == 0 && difference == 0 && output == known->next_output, "the order is the known one");
+  return unit_test_report(known->name, status == PRNG_OK && difference == 0 && output == known->next_output, "the order is the known one");
 }
 
 /**
@@ -188,14 +188,14 @@ static int check_item_size(size_t item_size) {
     bytes[i] = item_byte(i / item_size, i % item_size);
   }
   struct prng *prng = prng_create(0);
-  int status = prng_shuffle(prng, bytes, ITEM_COUNT, item_size);
+  enum prng_status status = prng_shuffle(prng, bytes, ITEM_COUNT, item_size);
   prng_destroy(prng);
 
   // The first known order has the same seed and the same number of entries.
   size_t wrong_count = count_wrong_bytes(bytes, known_orders[0].expected, item_size);
   char name[NAME_SIZE];
   snprintf(name, sizeof(name), "entries of %zu bytes stay whole", item_size);
-  return unit_test_report("prng_shuffle()", status == 0 && wrong_count == 0, name);
+  return unit_test_report("prng_shuffle()", status == PRNG_OK && wrong_count == 0, name);
 }
 
 /**
@@ -208,12 +208,14 @@ static int check_item_size(size_t item_size) {
 static int check_orders(void) {
   long counts[ORDER_ENTRIES * ORDER_ENTRIES] = {0};
   struct prng *prng = prng_create(0);
-  int status = 0;
+  int refused_count = 0;
   for (long i = 0; i < ORDER_TRIALS; i++) {
     size_t entries[ORDER_ENTRIES];
     fill_entries(entries, ORDER_ENTRIES);
-    status += prng_seed(prng, (uint64_t)i);
-    status += prng_shuffle(prng, entries, ORDER_ENTRIES, sizeof(*entries));
+    enum prng_status status = prng_seed(prng, (uint64_t)i);
+    refused_count += (status == PRNG_OK) ? 0 : 1;
+    status = prng_shuffle(prng, entries, ORDER_ENTRIES, sizeof(*entries));
+    refused_count += (status == PRNG_OK) ? 0 : 1;
     counts[entries[0] * ORDER_ENTRIES + entries[1]]++;
   }
   prng_destroy(prng);
@@ -223,8 +225,8 @@ static int check_orders(void) {
   for (size_t i = 0; i < ORDER_ENTRIES * ORDER_ENTRIES; i++) {
     chances[i] = (i / ORDER_ENTRIES == i % ORDER_ENTRIES) ? 0.0 : ORDER_CHANCE;
   }
-  int unlikely_count = count_unlikely(counts, chances, ORDER_ENTRIES * ORDER_ENTRIES, ORDER_TRIALS);
-  return unit_test_report("prng_shuffle()", status == 0 && unlikely_count == 0, "each of the 6 orders has the same chance");
+  size_t unlikely_count = count_unlikely(counts, chances, ORDER_ENTRIES * ORDER_ENTRIES, ORDER_TRIALS);
+  return unit_test_report("prng_shuffle()", refused_count == 0 && unlikely_count == 0, "each of the 6 orders has the same chance");
 }
 
 /** {@inheritdoc} */

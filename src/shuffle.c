@@ -66,12 +66,12 @@ static void exchange_items(unsigned char *first, unsigned char *second, size_t i
 }
 
 /** {@inheritdoc} */
-int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size) {
+enum prng_status prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size) {
   if (prng == NULL || items == NULL || item_size == 0) {
-    return 1;
+    return PRNG_BAD_ARGUMENT;
   }
   if (!prng_internal_array_is_possible(count, item_size)) {
-    return 1;
+    return PRNG_TOO_LARGE;
   }
 
   // Each step draws the entry for the last place that is still open.
@@ -86,5 +86,5 @@ int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size)
       exchange_items(drawn_item, last_item, item_size);
     }
   }
-  return 0;
+  return PRNG_OK;
 }

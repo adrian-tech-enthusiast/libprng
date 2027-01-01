@@ -25,6 +25,7 @@
  * the formula that makes a draw, a sample or an order out of the outputs.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -162,10 +163,10 @@ static const struct known_child known_children[] = {
  * @param const uint64_t *expected
  *   The known outputs.
  *
- * @return int
- *   1 when they are, otherwise 0.
+ * @return bool
+ *   true when they are.
  */
-static int gives_outputs(struct prng *prng, const uint64_t *expected) {
+static bool gives_outputs(struct prng *prng, const uint64_t *expected) {
   int wrong_count = 0;
   for (size_t i = 0; i < OUTPUT_COUNT; i++) {
     uint64_t output = prng_next(prng);
@@ -186,12 +187,12 @@ static int gives_outputs(struct prng *prng, const uint64_t *expected) {
  */
 static int check_seed(const struct known_outputs *known) {
   struct prng *prng = prng_create(known->seed);
-  int is_right = gives_outputs(prng, known->outputs);
-  int failures = unit_test_report(known->name, is_right != 0, "a new generator gives its known outputs");
-  int status = prng_seed(prng, known->seed);
+  bool is_right = gives_outputs(prng, known->outputs);
+  int failures = unit_test_report(known->name, is_right, "a new generator gives its known outputs");
+  enum prng_status status = prng_seed(prng, known->seed);
   is_right = gives_outputs(prng, known->outputs);
   prng_destroy(prng);
-  return failures + unit_test_report(known->name, status == 0 && is_right != 0, "a used generator gives them after prng_seed()");
+  return failures + unit_test_report(known->name, status == PRNG_OK && is_right, "a used generator gives them after prng_seed()");
 }
 
 /**

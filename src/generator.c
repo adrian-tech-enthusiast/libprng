@@ -72,12 +72,12 @@ void prng_destroy(struct prng *prng) {
 }
 
 /** {@inheritdoc} */
-int prng_seed(struct prng *prng, uint64_t seed) {
+enum prng_status prng_seed(struct prng *prng, uint64_t seed) {
   if (prng == NULL) {
-    return 1;
+    return PRNG_BAD_ARGUMENT;
   }
   fill_state(prng, seed);
-  return 0;
+  return PRNG_OK;
 }
 
 /**
@@ -131,7 +131,7 @@ uint64_t prng_next(struct prng *prng) {
 /** {@inheritdoc} */
 double prng_next_double(struct prng *prng) {
   if (prng == NULL) {
-    return NAN;
+    return (double)NAN;
   }
   uint64_t output = prng_next(prng);
 

@@ -23,6 +23,8 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
 - **Shuffle any type:** `prng_shuffle()` shuffles an array of any entry size in place, in blocks of
   32 bytes, and allocates nothing.
 - **Seeding again without memory:** `prng_seed()` starts a generator anew.
+- **A reason for each refusal:** a function that refuses a call says why, and changes nothing. There
+  is a sentence for each reason.
 
 **The numbers aren't for secrets,** such as keys and passwords, nor for a draw that somebody has a
 reason to guess, such as a raffle. A few outputs are enough to calculate all the others.
@@ -73,12 +75,14 @@ The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libprng/releases). These commands install
 version 3.2.0:
 
-1. Download the library and its header:
+1. Download the library and its two headers:
 
    ```bash
    VERSION=v3.2.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libprng/releases/download/$VERSION/libprng.so -o /usr/local/lib/libprng.so
-   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libprng/$VERSION/include/prng.h -o /usr/local/include/prng.h
+   for header in prng prng_status_codes; do
+     sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libprng/$VERSION/include/$header.h -o /usr/local/include/$header.h
+   done
    ```
 
 2. Tell the system where it is. The second command prints the path when it is found:
@@ -162,12 +166,14 @@ int main(void) {
     participants[i] = i + 1;
   }
 
-  // Without memory there is no generator, and prng_sample() returns 1 then. So one question
-  // about the status is enough.
+  // Without memory there is no generator, and prng_sample() refuses the call then. So one
+  // question about the status is enough.
   struct prng *prng = prng_create(42);
-  int status = prng_sample(prng, participants, 10, 5);
+  enum prng_status status = prng_sample(prng, participants, 10, 5);
   prng_destroy(prng);
-  if (status != 0) {
+  if (status != PRNG_OK) {
+    const char *reason = prng_status_text(status);
+    fprintf(stderr, "%s\n", reason);
     return EXIT_FAILURE;
   }
 
@@ -215,11 +221,11 @@ int main(void) {
     .entry_count = 4,
   };
 
-  // Without a generator, prng_sample_weighted() returns 1.
+  // Without a generator, prng_sample_weighted() refuses the call.
   struct prng *prng = prng_create(42);
-  int status = prng_sample_weighted(prng, &pool, 2);
+  enum prng_status status = prng_sample_weighted(prng, &pool, 2);
   prng_destroy(prng);
-  if (status != 0) {
+  if (status != PRNG_OK) {
     return EXIT_FAILURE;
   }
   printf("The songs are %s and %s.\n", songs[entries[0]], songs[entries[1]]);
@@ -252,11 +258,11 @@ It shuffles an array of names, and any other entry size works the same way:
 int main(void) {
   const char *names[] = {"Ana", "Ben", "Carla", "Dario"};
 
-  // Without a generator, prng_shuffle() returns 1.
+  // Without a generator, prng_shuffle() refuses the call.
   struct prng *prng = prng_create(42);
-  int status = prng_shuffle(prng, names, 4, sizeof(names[0]));
+  enum prng_status status = prng_shuffle(prng, names, 4, sizeof(names[0]));
   prng_destroy(prng);
-  if (status != 0) {
+  if (status != PRNG_OK) {
     return EXIT_FAILURE;
   }
   printf("The shuffled names are %s, %s, %s and %s.\n", names[0], names[1], names[2], names[3]);
@@ -276,30 +282,31 @@ gcc -o my_program my_program.c -lprng -lallocator
 
 ## API
 
-Each function is described in [`include/prng.h`](include/prng.h).
+Each function of [`include/prng.h`](include/prng.h) is described there:
 
 | Function | What it does |
 |---|---|
-| `struct prng* prng_create(uint64_t seed)` | Creates a generator. Gives `NULL` when the memory is missing. |
-| `void prng_destroy(struct prng *prng)` | Frees a generator; `NULL` does nothing. |
-| `int prng_seed(struct prng *prng, uint64_t seed)` | Starts a generator anew, without any memory, and returns 0. Returns 1 without a generator. |
-| `uint64_t prng_next(struct prng *prng)` | Draws a number of 64 bits. Gives 0 without a generator. |
-| `double prng_next_double(struct prng *prng)` | Draws a number in [0, 1), a multiple of 2^-53. Gives `NAN` without a generator. |
-| `uint64_t prng_next_below(struct prng *prng, uint64_t limit)` | Draws a whole number in [0, `limit`), each one with the same chance. Gives `PRNG_NO_NUMBER` without a generator, and for a limit of 0. |
-| `int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size)` | Moves `sample_size` entries, drawn at random, to the beginning of the pool, and returns 0. |
-| `int prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size)` | Does the same with a chance by weight. The entries are indexes into the weights. |
-| `int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size)` | Shuffles an array of any type in place, and returns 0. |
-| `uint64_t prng_child_seed(uint64_t seed, uint64_t index)` | Gives the seed of stream `index`: output number `index` of SplitMix64, counted from 0. |
+| `struct prng* prng_create(uint64_t seed)` | creates a generator, or gives `NULL` when the memory is missing |
+| `void prng_destroy(struct prng *prng)` | frees a generator; `NULL` does nothing |
+| `enum prng_status prng_seed(struct prng *prng, uint64_t seed)` | starts a generator anew, without any memory |
+| `uint64_t prng_next(struct prng *prng)` | draws a number of 64 bits; 0 without a generator |
+| `double prng_next_double(struct prng *prng)` | draws a number in [0, 1), a multiple of 2^-53; NaN without a generator |
+| `uint64_t prng_next_below(struct prng *prng, uint64_t limit)` | draws a whole number in [0, `limit`), each one with the same chance; `PRNG_NO_NUMBER` without a generator, and for a limit of 0 |
+| `enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size)` | moves `sample_size` entries, drawn at random, to the beginning of the pool |
+| `enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size)` | does what `prng_sample()` does, with a chance by weight; the entries are indexes into the weights |
+| `enum prng_status prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size)` | shuffles an array of any type in place |
+| `uint64_t prng_child_seed(uint64_t seed, uint64_t index)` | gives the seed of stream `index`: output number `index` of SplitMix64, counted from 0 |
 
-The header also has one struct with fields, and one constant:
+The header also has:
 
 | Name | What it is |
 |---|---|
 | `struct prng_weighted_pool` | What `prng_sample_weighted()` draws from: `const double *weights`, `size_t weight_count`, `size_t *entries` and `size_t entry_count`. |
 | `PRNG_NO_NUMBER` | What `prng_next_below()` gives when it has no number: `UINT64_MAX`, which is larger than every draw. |
 
-`prng_sample()`, `prng_sample_weighted()` and `prng_shuffle()` return 1 for a call that can't be
-right, and change nothing then, not even the generator. The header names each case.
+[`include/prng_status_codes.h`](include/prng_status_codes.h) has every answer, and
+`prng_status_text()`, which gives the sentence for one. After a refusal nothing has changed, not
+even the generator.
 
 A generator has 2^64 seeds. So right after a seed, not every order of more than 20 entries can come
 up, and not every ordered sample of 10 out of 100.
@@ -319,6 +326,7 @@ are `15780b2e0c2ec716`, `6104d9866d113a7e`, `ae17533239e499a1`, `ecb8ad4703b360a
 | `sample.c` | draws entries of a pool, each one with the same chance |
 | `weighted_sample.c` | draws entries of a pool, each one with a chance by its weight |
 | `shuffle.c` | shuffles an array of any type |
+| `status_codes.c` | the sentence for each answer |
 
 A file calls only those above it. `generator.h` says what a generator holds.
 

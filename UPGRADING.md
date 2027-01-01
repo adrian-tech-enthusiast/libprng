@@ -2,6 +2,20 @@
 
 What a program has to change for each new major version of libprng, with the newest first.
 
+## From version 3 to version 4
+
+The same seed gives the same numbers as before, and the same samples and orders.
+
+**Look at each comparison with 1 first.** A function that refused a call gave 1 for every reason.
+Now it says which one it was, so `status == 1` finds only some of the refusals. A comparison with 0
+is still right, because `PRNG_OK` is 0.
+
+| Version 3 | Version 4 |
+|---|---|
+| `if (prng_sample(prng, pool, 10, 5) != 0)` | `if (prng_sample(prng, pool, 10, 5) != PRNG_OK)`, and the same for the other functions |
+
+The library has two headers now. Install both of them.
+
 ## From version 2 to version 3
 
 The same seed gives the same numbers as before, and the same samples and orders.

@@ -21,6 +21,9 @@
  * at a time. Threads that draw at the same time have a generator each, with a seed from
  * prng_child_seed().
  *
+ * The functions that can refuse a call say why: prng_status_codes.h has every answer. Nothing
+ * changes then, not even the generator.
+ *
  * The numbers aren't for secrets, such as keys and passwords, nor for a draw that somebody
  * has a reason to guess: a few outputs are enough to calculate all the others.
  *
@@ -46,6 +49,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "prng_status_codes.h"
 
 /**
  * What prng_next_below() gives when it has no number. It is never a draw, because a draw is
@@ -122,10 +126,10 @@ void prng_destroy(struct prng *prng);
  * @param uint64_t seed
  *   The seed. Every number is a good one.
  *
- * @return int
- *   0 on success. 1 without a generator.
+ * @return enum prng_status
+ *   PRNG_OK. PRNG_BAD_ARGUMENT without a generator.
  */
-int prng_seed(struct prng *prng, uint64_t seed);
+enum prng_status prng_seed(struct prng *prng, uint64_t seed);
 
 /**
  * Draw a number of 64 bits: one step of xoshiro256**, as figure 4 of the paper has it.
@@ -149,7 +153,7 @@ uint64_t prng_next(struct prng *prng);
  *   The generator.
  *
  * @return double
- *   The number. NAN without a generator.
+ *   The number. NaN without a generator.
  */
 double prng_next_double(struct prng *prng);
 
@@ -183,9 +187,11 @@ uint64_t prng_next_below(struct prng *prng, uint64_t limit);
  * first entry on.
  *
  * A sample as large as the pool is a shuffle, but prng_shuffle() gives another order for the
- * same seed. This function draws from the front, so that it can stop when the sample is full,
- * and its entries are of the type size_t. prng_shuffle() draws from the end, and takes
- * entries of any size.
+ * same seed. This function draws from the front, so that it can stop when the sample is full.
+ * prng_shuffle() draws from the end.
+ *
+ * The pool isn't in order afterwards. A second sample of it is as random as the first one, but
+ * another than that of a fresh pool.
  *
  * With truly random outputs, every ordered sample would have the same chance. A generator
  * has 2^64 seeds, so right after a seed not every ordered sample of 10 out of 100 entries
@@ -200,11 +206,13 @@ uint64_t prng_next_below(struct prng *prng, uint64_t limit);
  * @param size_t sample_size
  *   The number of entries to draw, at most pool_size.
  *
- * @return int
- *   0 on success. 1 for a NULL argument, for a sample larger than the pool, and for a pool
- *   that is larger than any memory. Nothing changes then, not even the generator.
+ * @return enum prng_status
+ *   PRNG_OK.
+ *   PRNG_BAD_ARGUMENT for a NULL argument.
+ *   PRNG_TOO_LARGE for a pool that is larger than any memory.
+ *   PRNG_TOO_FEW_ENTRIES for a sample larger than the pool.
  */
-int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size);
+enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size);
 
 /**
  * Draw several entries of a pool, each with a chance by its weight.
@@ -245,13 +253,15 @@ int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample
  * @param size_t sample_size
  *   The number of entries to draw, at most as many as have a weight above 0.
  *
- * @return int
- *   0 on success. 1 for a NULL argument or array, for an entry that isn't an index into the
- *   weights, for a weight of an entry that is negative, infinite or not a number, for entries
- *   whose weights have a sum above DBL_MAX / 2, for a sample that is too large, and for an
- *   array that is larger than any memory. Nothing changes then, not even the generator.
+ * @return enum prng_status
+ *   PRNG_OK.
+ *   PRNG_BAD_ARGUMENT for a NULL argument or array, for an entry that isn't an index into the
+ *   weights, and for a weight of an entry that is negative.
+ *   PRNG_NOT_FINITE for a weight of an entry that is NaN or infinite. PRNG_TOO_LARGE for entries
+ *   whose weights have a sum above DBL_MAX / 2, and for an array that is larger than any memory.
+ *   PRNG_TOO_FEW_ENTRIES when fewer entries have a weight above 0 than the sample needs.
  */
-int prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size);
+enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size);
 
 /**
  * Shuffle an array of any type: Algorithm P in section 3.4.2 of volume 2 of Knuth's The Art
@@ -277,11 +287,12 @@ int prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *poo
  * @param size_t item_size
  *   The size of an entry in bytes. It comes after the count, as in qsort().
  *
- * @return int
- *   0 on success. 1 for a NULL argument, for an item_size of 0, and for an array that is
- *   larger than any memory. Nothing changes then, not even the generator.
+ * @return enum prng_status
+ *   PRNG_OK.
+ *   PRNG_BAD_ARGUMENT for a NULL argument, and for an item_size of 0.
+ *   PRNG_TOO_LARGE for an array that is larger than any memory.
  */
-int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size);
+enum prng_status prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size);
 
 /**
  * Give the seed of a stream: output number index of SplitMix64, counted from 0.

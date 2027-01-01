@@ -18,10 +18,11 @@
  * @brief The unit tests of prng_next_double() and prng_next_below().
  *
  * No seed is known that gives an output at the exact edge of a rule. So some of these tests
- * write the state that gives it, with the header of `src/`. generator_unit_tests.c says where
+ * write the state that gives it, with the header of src/. generator_unit_tests.c says where
  * the known draws come from.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -268,8 +269,8 @@ static int check_edge(const struct edge_case *edge) {
   uint64_t rejected = prng_next(&twin);
   expected = prng_next_below(&twin, edge->limit);
   drawn = prng_next_below(&prng, edge->limit);
-  int is_right = rejected == edge->rejected_count - 1 && drawn == expected;
-  return failures + unit_test_report(edge->name, is_right != 0, "the last output before the edge is rejected");
+  bool is_right = (rejected == edge->rejected_count - 1 && drawn == expected);
+  return failures + unit_test_report(edge->name, is_right, "the last output before the edge is rejected");
 }
 
 /**
