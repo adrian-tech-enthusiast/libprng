@@ -24,6 +24,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include "../include/prng.h"
 
 /**
  * Tell whether an array of this size can exist. A count that a failed call gave, such as
@@ -41,10 +42,25 @@
 bool prng_internal_array_is_possible(size_t count, size_t item_size);
 
 /**
- * Let two entries of a pool change places.
+ * Draw some entries of an array, each one of those that are left with the same chance, and put them
+ * in front in the order in which they were drawn. The others stay behind them. It is the loop of
+ * prng_sample() and of prng_shuffle(), which draws all of them.
  *
- * Only the two samples need it. The items of a shuffle have any size, so shuffle.c exchanges
- * their bytes.
+ * @param struct prng *prng
+ *   The generator, which somebody has started.
+ * @param void *items
+ *   The array.
+ * @param size_t count
+ *   The number of its entries.
+ * @param size_t item_size
+ *   The size of an entry in bytes, at least 1.
+ * @param size_t draw_count
+ *   How many entries are drawn, at most the count.
+ */
+void prng_internal_draw_items(struct prng *prng, void *items, size_t count, size_t item_size, size_t draw_count);
+
+/**
+ * Let two entries of a pool change places, in a sample by weight.
  *
  * @param size_t *pool
  *   The pool.

@@ -50,6 +50,14 @@
 #define PAIR_TRIALS 1000000
 
 /**
+ * The samples that are compared with those of version 3.2.0: how many, the size of the largest
+ * pool, and the checksum over all pools afterwards, with the output behind each sample.
+ */
+#define OLD_TRIALS 200000
+#define OLD_POOL 64
+#define OLD_CHECKSUM UINT64_C(0x62d63e5f715c1a05)
+
+/**
  * One known sample.
  */
 struct known_sample {
@@ -194,6 +202,31 @@ static int check_pool_stays_whole(void) {
 }
 
 /**
+ * Check that 200,000 samples are those of version 3.2.0, for each size of a pool and of a sample.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_old_samples(void) {
+  uint64_t checksum = 0;
+  int refused_count = 0;
+  for (uint64_t seed = 0; seed < OLD_TRIALS; seed++) {
+    size_t pool[OLD_POOL];
+    fill_entries(pool, OLD_POOL);
+    size_t pool_size = (size_t)(seed % OLD_POOL) + 1;
+    size_t sample_size = (size_t)(seed / OLD_POOL) % (pool_size + 1);
+    struct prng prng = prng_start(seed);
+    enum prng_status status = prng_sample(&prng, pool, pool_size, sample_size);
+    refused_count += (status == PRNG_OK) ? 0 : 1;
+    for (size_t i = 0; i < OLD_POOL; i++) {
+      checksum = checksum * 31 + pool[i];
+    }
+    checksum = checksum * 31 + prng_next(&prng);
+  }
+  return unit_test_report("prng_sample()", refused_count == 0 && checksum == OLD_CHECKSUM, "200,000 samples are those of version 3.2.0");
+}
+
+/**
  * Check that every ordered pair out of five entries comes up equally often.
  *
  * @return int
@@ -227,6 +260,7 @@ int run_sample_unit_tests(void) {
     failures += check_known_sample(&known_samples[i]);
   }
   failures += check_pool_stays_whole();
+  failures += check_old_samples();
   failures += check_pairs();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

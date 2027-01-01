@@ -260,9 +260,8 @@ enum prng_status prng_fill_between(prng_uniform_function uniform, void *context,
  * i + prng_next_below(prng, pool_size - i). It is Durstenfeld's algorithm 235, but from the
  * first entry on.
  *
- * A sample as large as the pool is a shuffle, but prng_shuffle() gives another order for the
- * same seed. This function draws from the front, so that it can stop when the sample is full.
- * prng_shuffle() draws from the end.
+ * A sample as large as the pool is a shuffle: prng_shuffle() gives the same order for the same
+ * seed.
  *
  * The pool isn't in order afterwards. A second sample of it is as random as the first one, but
  * another than that of a fresh pool. To draw places of an array, prng_sample_places() needs no
@@ -387,14 +386,12 @@ enum prng_status prng_sample_weighted_places(struct prng *prng, const double *we
 
 /**
  * Shuffle an array of any type: Algorithm P in section 3.4.2 of volume 2 of Knuth's The Art
- * of Computer Programming, the Fisher-Yates shuffle.
+ * of Computer Programming, the Fisher-Yates shuffle, but from the first entry on.
  *
- * For i from count down to 2, the entry prng_next_below(prng, i) changes places with the
- * entry i - 1. So an array with 0 or 1 entries takes nothing from the generator. A shuffle
- * needs no memory, however large an entry is.
- *
- * prng_sample() shuffles too, when the sample is as large as the pool. But it draws from the
- * front, so the two give different orders for the same seed.
+ * It is a sample of all entries: for each i from 0, the entry i changes places with the entry
+ * i + prng_next_below(prng, count - i). So prng_sample() with a sample as large as the pool gives
+ * the same order for the same seed, and an array with 0 or 1 entries takes nothing from the
+ * generator. A shuffle needs no memory, however large an entry is.
  *
  * For an array of size_t or double, prng_shuffle_sizes() and prng_shuffle_doubles() know the size
  * of an entry. Here, the compiler can't notice when the last two arguments are swapped.

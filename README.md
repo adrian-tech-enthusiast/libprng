@@ -45,15 +45,15 @@ reason to guess, such as a raffle. A few outputs are enough to calculate all the
 | Sebastiano Vigna, [A PRNG shootout](https://prng.di.unimi.it/), "Generating uniform doubles in the unit interval" | the upper 53 bits of an output become a `double` | `prng_next_double()` |
 | Daniel Lemire, [Fast Random Integer Generation in an Interval](https://doi.org/10.1145/3230636) (ACM Transactions on Modeling and Computer Simulation, 2019; also on [arXiv](https://arxiv.org/abs/1805.10941)), section 3.1 | algorithm 3, the one of OpenBSD: it rejects the lowest outputs, so every number is equally likely | `prng_next_below()` |
 | Richard Durstenfeld, [Algorithm 235: Random permutation](https://doi.org/10.1145/364520.364540) (Communications of the ACM, 1964) | the shuffle in place, by exchanges | `prng_sample()`, `prng_sample_places()` |
-| Donald E. Knuth, *The Art of Computer Programming*, volume 2: Seminumerical Algorithms, section 3.4.2 | Algorithm P: the Fisher-Yates shuffle from the last entry down, picking one of the first `i` entries | `prng_shuffle()` |
+| Donald E. Knuth, *The Art of Computer Programming*, volume 2: Seminumerical Algorithms, section 3.4.2 | Algorithm P: the Fisher-Yates shuffle, picking one of the entries that are left | `prng_shuffle()` |
 | R. L. Plackett, [The Analysis of Permutations](https://doi.org/10.2307/2346567) (Applied Statistics, 1975) | the chance of each order: the weight of an entry, divided by the sum of those that aren't drawn yet. It is known as the Plackett-Luce model | `prng_sample_weighted()`, `prng_sample_weighted_places()` |
 
 What is different:
 
 - `prng_next_below()` isn't the fast method of Lemire's title, which is his algorithm 5: that one
   gives other numbers from the same outputs.
-- Durstenfeld's shuffle starts at the last entry. `prng_sample()` starts at the first one, and stops
-  when the sample is full.
+- Durstenfeld's and Knuth's shuffles start at the last entry. `prng_sample()` starts at the first
+  one, and stops when the sample is full. `prng_shuffle()` is the same loop with all entries.
 - The functions `jump()` and `long_jump()` of the authors' code aren't here. `prng_start_stream()`
   starts a parallel stream with a seed of its own.
 
@@ -252,7 +252,7 @@ int main(void) {
 }
 ```
 
-It prints `The shuffled names are Dario, Ben, Ana and Carla.`
+It prints `The shuffled names are Carla, Ben, Dario and Ana.`
 
 For an array of `size_t` or `double`, take `prng_shuffle_sizes()` or `prng_shuffle_doubles()`. They
 need no size of an entry, which could change places with the count.
@@ -342,7 +342,7 @@ are `15780b2e0c2ec716`, `6104d9866d113a7e`, `ae17533239e499a1`, `ecb8ad4703b360a
 |---|---|
 | `seed.c` | makes the seed of each stream from one seed, with SplitMix64 |
 | `generator.c` | starts a generator, says whether somebody has started one, and draws a number of 64 bits, a `double`, or a whole number below a limit, with xoshiro256\*\* |
-| `array.c` | says whether an array of a size can exist, exchanges two entries of a pool, and finds an entry of a pool that nobody has made |
+| `array.c` | says whether an array of a size can exist, draws entries of an array of any type, exchanges two entries of a pool, and finds an entry of a pool that nobody has made |
 | `sample.c` | draws entries of a pool, or places of an array, each one with the same chance |
 | `weighted_sample.c` | draws entries of a pool or places of an array, each one with a chance by its weight |
 | `shuffle.c` | shuffles an array of any type |
