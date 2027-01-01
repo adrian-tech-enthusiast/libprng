@@ -55,4 +55,22 @@ bool prng_internal_array_is_possible(size_t count, size_t item_size);
  */
 void prng_internal_exchange_entries(size_t *pool, size_t first, size_t second);
 
+/**
+ * Find the entry at a place of a pool after some steps of a sample, without the pool.
+ *
+ * Step i lets the entry i change places with the one at places[i], and the pool was 0, 1, 2 and so
+ * on before.
+ *
+ * @param const size_t *places
+ *   The place of each step, which is never before the step's own.
+ * @param size_t step_count
+ *   The number of steps so far.
+ * @param size_t place
+ *   The place, which isn't in the sample yet: at least step_count.
+ *
+ * @return size_t
+ *   The entry.
+ */
+size_t prng_internal_find_entry(const size_t *places, size_t step_count, size_t place);
+
 #endif // ARRAY_H

@@ -35,3 +35,15 @@ void prng_internal_exchange_entries(size_t *pool, size_t first, size_t second) {
   pool[first] = pool[second];
   pool[second] = held;
 }
+
+/** {@inheritdoc} */
+size_t prng_internal_find_entry(const size_t *places, size_t step_count, size_t place) {
+  // A step that drew this place has put the entry there that stood at the step's own place before.
+  size_t entry = place;
+  for (size_t step = step_count; step > 0; step--) {
+    if (places[step - 1] == entry) {
+      entry = step - 1;
+    }
+  }
+  return entry;
+}

@@ -192,7 +192,8 @@ uint64_t prng_next_below(struct prng *prng, uint64_t limit);
  * prng_shuffle() draws from the end.
  *
  * The pool isn't in order afterwards. A second sample of it is as random as the first one, but
- * another than that of a fresh pool.
+ * another than that of a fresh pool. To draw places of an array, prng_sample_places() needs no
+ * pool.
  *
  * With truly random outputs, every ordered sample would have the same chance. A generator
  * has 2^64 seeds, so right after a seed not every ordered sample of 10 out of 100 entries
@@ -214,6 +215,29 @@ uint64_t prng_next_below(struct prng *prng, uint64_t limit);
  *   PRNG_TOO_FEW_ENTRIES for a sample larger than the pool.
  */
 enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size);
+
+/**
+ * Draw several places of an array, none of them twice. The places are counted from 0.
+ *
+ * It takes the same numbers from the generator as prng_sample() with a pool of 0, 1, 2 and so on,
+ * and gives the same sample, without the pool. It needs no memory, but its time grows with the
+ * square of the sample: with 10,000 places, prng_sample() is the better one.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param size_t place_count
+ *   The number of places to draw from.
+ * @param size_t *places_out
+ *   Receives the sample, in the order in which it was drawn.
+ * @param size_t sample_size
+ *   The number of places to draw, at most place_count.
+ *
+ * @return enum prng_status
+ *   PRNG_OK.
+ *   PRNG_BAD_ARGUMENT for a NULL argument, and for a generator that nobody started.
+ *   PRNG_TOO_FEW_ENTRIES for a sample larger than the number of places.
+ */
+enum prng_status prng_sample_places(struct prng *prng, size_t place_count, size_t *places_out, size_t sample_size);
 
 /**
  * Draw several entries of a pool, each with a chance by its weight.
@@ -263,6 +287,30 @@ enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, 
  *   PRNG_TOO_FEW_ENTRIES when fewer entries have a weight above 0 than the sample needs.
  */
 enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size);
+
+/**
+ * Draw several places of an array of weights, each with a chance by its weight, and none twice.
+ *
+ * It takes the same numbers from the generator as prng_sample_weighted() with a pool of all places
+ * in their order, and gives the same sample, without the pool. It needs no memory. For a sample of
+ * one, it is as fast; its time grows with the square of the sample.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param const double *weights
+ *   The weights: finite, and 0 or more. prng_sample_weighted() says more about them.
+ * @param size_t weight_count
+ *   The number of weights.
+ * @param size_t *places_out
+ *   Receives the sample, in the order in which it was drawn: each one is an index into the weights.
+ * @param size_t sample_size
+ *   The number of places to draw, at most as many as have a weight above 0.
+ *
+ * @return enum prng_status
+ *   What prng_sample_weighted() gives for the same weights. After a refusal, places_out is as it
+ *   was.
+ */
+enum prng_status prng_sample_weighted_places(struct prng *prng, const double *weights, size_t weight_count, size_t *places_out, size_t sample_size);
 
 /**
  * Shuffle an array of any type: Algorithm P in section 3.4.2 of volume 2 of Knuth's The Art

@@ -22,6 +22,7 @@
 #include <test.h>
 #include "draw_unit_tests.h"
 #include "generator_unit_tests.h"
+#include "places_unit_tests.h"
 #include "refusal_unit_tests.h"
 #include "sample_unit_tests.h"
 #include "shuffle_unit_tests.h"
@@ -40,6 +41,7 @@ int main(void) {
     {"the draws of one number", run_draw_unit_tests},
     {"the samples", run_sample_unit_tests},
     {"the samples by weight", run_weighted_sample_unit_tests},
+    {"the samples without a pool", run_places_unit_tests},
     {"the shuffles", run_shuffle_unit_tests},
     {"the refusals", run_refusal_unit_tests},
     {"the sentences for the statuses", run_status_unit_tests},
