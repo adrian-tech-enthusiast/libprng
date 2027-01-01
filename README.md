@@ -309,8 +309,7 @@ are `15780b2e0c2ec716`, `6104d9866d113a7e`, `ae17533239e499a1`, `ecb8ad4703b360a
 | `generator.c` | starts a generator, says whether somebody has started one, and draws a number of 64 bits, a `double`, or a whole number below a limit, with xoshiro256\*\* |
 | `array.c` | says whether an array of a size can exist, exchanges two entries of a pool, and finds an entry of a pool that nobody has made |
 | `sample.c` | draws entries of a pool, or places of an array, each one with the same chance |
-| `weighted_sample.c` | draws entries of a pool, each one with a chance by its weight |
-| `weighted_places.c` | does the same with the places of an array |
+| `weighted_sample.c` | draws entries of a pool or places of an array, each one with a chance by its weight |
 | `shuffle.c` | shuffles an array of any type |
 | `status_codes.c` | the sentence for each answer |
 
