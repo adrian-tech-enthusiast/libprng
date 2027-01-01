@@ -13,8 +13,8 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
 
 - **Known answers:** the first outputs for the seeds 0 and 42 are fixed in the tests, and listed
   below.
-- **Parallel streams:** `prng_child_seed()` gives the seed of stream `i` from one seed. Any thread
-  can compute it, so threads share no state.
+- **Parallel streams:** `prng_start_stream()` starts the generator of stream `i` from one seed. Any
+  thread can do that on its own, so threads share no state.
 - **Single draws:** a `double` in [0, 1), and a whole number below a limit, where no number is more
   likely than another.
 - **Samples:** `prng_sample_places()` draws several places of an array, and none of them twice.
@@ -51,8 +51,8 @@ What is different:
   gives other numbers from the same outputs.
 - Durstenfeld's shuffle starts at the last entry. `prng_sample()` starts at the first one, and stops
   when the sample is full.
-- The functions `jump()` and `long_jump()` of the authors' code aren't here. Parallel streams get
-  their seeds from `prng_child_seed()`.
+- The functions `jump()` and `long_jump()` of the authors' code aren't here. `prng_start_stream()`
+  starts a parallel stream with a seed of its own.
 
 ## Requirements
 
@@ -104,7 +104,7 @@ To build the library yourself, clone the repository, run `.github/build.sh`, and
 
 ### Example 1: draw numbers
 
-It starts a generator, draws from it, and derives the seed of a second stream:
+It starts a generator, draws from it, and starts a second stream:
 
 ```c
 #include <inttypes.h>
@@ -125,9 +125,10 @@ int main(void) {
   printf("double:        %.17g\n", uniform);
   printf("die roll:      %" PRIu64 "\n", die_roll);
 
-  // Any thread can derive the seed of its own stream from the same seed.
-  uint64_t stream_seed = prng_child_seed(42, 1);
-  printf("stream 1 seed: %" PRIx64 "\n", stream_seed);
+  // Any thread can start its own stream from the same seed.
+  struct prng stream = prng_start_stream(42, 1);
+  uint64_t first_of_stream = prng_next(&stream);
+  printf("stream 1:      %" PRIx64 "\n", first_of_stream);
 
   return EXIT_SUCCESS;
 }
@@ -139,7 +140,7 @@ It prints:
 raw output:    15780b2e0c2ec716
 double:        0.37898025066266861
 die roll:      5
-stream 1 seed: 28efe333b266f103
+stream 1:      e57bb14f3a75feed
 ```
 
 ### Example 2: put the participants of a study into two groups
@@ -268,6 +269,7 @@ Each function of [`include/prng.h`](include/prng.h) is described there:
 | Function | What it does |
 |---|---|
 | `struct prng prng_start(uint64_t seed)` | starts a generator, or starts one again |
+| `struct prng prng_start_stream(uint64_t seed, uint64_t index)` | starts the generator of stream `index` |
 | `uint64_t prng_next(struct prng *prng)` | draws a number of 64 bits; 0 without a generator, and for one that nobody started |
 | `double prng_next_double(struct prng *prng)` | draws a number in [0, 1), a multiple of 2^-53; NaN without a generator, and for one that nobody started |
 | `uint64_t prng_next_below(struct prng *prng, uint64_t limit)` | draws a whole number in [0, `limit`), each one with the same chance; `PRNG_NO_NUMBER` without a generator, for one that nobody started, and for a limit of 0 |
