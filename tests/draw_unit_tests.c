@@ -18,15 +18,15 @@
  * @brief The unit tests of prng_next_double() and prng_next_below().
  *
  * No seed is known that gives an output at the exact edge of a rule. So some of these tests
- * write the state that gives it, with the header of `src/`. generator_unit_tests.c says where
+ * write the state that gives it. generator_unit_tests.c says where
  * the known draws come from.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <test.h>
-#include "../src/generator.h"
+#include "../include/prng.h"
 #include "draw_unit_tests.h"
 #include "next_output.h"
 
@@ -211,34 +211,38 @@ static const double known_doubles[] = {0x1.5780b2e0c2ec0p-4, 0x1.84136619b444ep-
  * @param const struct double_case *value
  *   The case.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_double(const struct double_case *value) {
+static size_t check_double(const struct double_case *value) {
   struct prng prng;
   set_next_output(&prng, value->output);
   uint64_t output = prng_next(&prng);
-  int failures = unit_test_report(value->name, output == value->output, "the state gives the output");
+  size_t failures = unit_test_report(value->name, "the state gives the output", output == value->output);
   set_next_output(&prng, value->output);
   double number = prng_next_double(&prng);
-  return failures + unit_test_value(value->name, number, value->expected, 0.0);
+  return failures + unit_test_value(value->name, number, value->expected);
 }
 
 /**
  * Check the first doubles of a seed. Each one takes one output.
  *
- * @return int
- *   0 when the check passed, otherwise 1.
+ * @return size_t
+ *   The number of failed checks.
  */
-static int check_known_doubles(void) {
-  struct prng *prng = prng_create(42);
+static size_t check_known_doubles(void) {
+  struct prng prng = prng_start(42);
+  struct prng twin = prng;
   int wrong_count = 0;
+  int wrong_uniform_count = 0;
   for (size_t i = 0; i < sizeof(known_doubles) / sizeof(known_doubles[0]); i++) {
-    double number = prng_next_double(prng);
+    double number = prng_next_double(&prng);
     wrong_count += (number == known_doubles[i]) ? 0 : 1;
+    double uniform = prng_uniform(&twin);
+    wrong_uniform_count += (uniform == known_doubles[i]) ? 0 : 1;
   }
-  prng_destroy(prng);
-  return unit_test_report("prng_next_double()", wrong_count == 0, "the first doubles are the known ones");
+  size_t failures = unit_test_report("prng_next_double()", "the first doubles are the known ones", wrong_count == 0);
+  return failures + unit_test_report("prng_uniform()", "the first doubles are the known ones", wrong_uniform_count == 0);
 }
 
 /**
@@ -248,15 +252,15 @@ static int check_known_doubles(void) {
  * @param const struct edge_case *edge
  *   The limit and its edge.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_edge(const struct edge_case *edge) {
+static size_t check_edge(const struct edge_case *edge) {
   struct prng prng;
   set_next_output(&prng, edge->rejected_count);
   uint64_t drawn = prng_next_below(&prng, edge->limit);
   uint64_t expected = edge->rejected_count % edge->limit;
-  int failures = unit_test_report(edge->name, drawn == expected, "the first output behind the edge is taken");
+  size_t failures = unit_test_report(edge->name, "the first output behind the edge is taken", drawn == expected);
   if (edge->rejected_count == 0) {
     return failures;
   }
@@ -268,8 +272,8 @@ static int check_edge(const struct edge_case *edge) {
   uint64_t rejected = prng_next(&twin);
   expected = prng_next_below(&twin, edge->limit);
   drawn = prng_next_below(&prng, edge->limit);
-  int is_right = rejected == edge->rejected_count - 1 && drawn == expected;
-  return failures + unit_test_report(edge->name, is_right != 0, "the last output before the edge is rejected");
+  bool is_right = (rejected == edge->rejected_count - 1 && drawn == expected);
+  return failures + unit_test_report(edge->name, "the last output before the edge is rejected", is_right);
 }
 
 /**
@@ -278,24 +282,23 @@ static int check_edge(const struct edge_case *edge) {
  * @param const struct known_draws *known
  *   The limit and its draws.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_known_draws(const struct known_draws *known) {
-  struct prng *prng = prng_create(42);
+static size_t check_known_draws(const struct known_draws *known) {
+  struct prng prng = prng_start(42);
   int wrong_count = 0;
   for (size_t i = 0; i < DRAW_COUNT; i++) {
-    uint64_t drawn = prng_next_below(prng, known->limit);
+    uint64_t drawn = prng_next_below(&prng, known->limit);
     wrong_count += (drawn == known->draws[i]) ? 0 : 1;
   }
-  uint64_t output = prng_next(prng);
-  prng_destroy(prng);
-  return unit_test_report(known->name, wrong_count == 0 && output == known->next_output, "they are the known ones");
+  uint64_t output = prng_next(&prng);
+  return unit_test_report(known->name, "they are the known ones", wrong_count == 0 && output == known->next_output);
 }
 
 /** {@inheritdoc} */
-int run_draw_unit_tests(void) {
-  int failures = 0;
+size_t run_draw_unit_tests(void) {
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(double_cases) / sizeof(double_cases[0]); i++) {
     failures += check_double(&double_cases[i]);
   }
@@ -306,5 +309,5 @@ int run_draw_unit_tests(void) {
   for (size_t i = 0; i < sizeof(known_limits) / sizeof(known_limits[0]); i++) {
     failures += check_known_draws(&known_limits[i]);
   }
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

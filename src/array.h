@@ -22,7 +22,9 @@
 #ifndef ARRAY_H
 #define ARRAY_H
 
+#include <stdbool.h>
 #include <stddef.h>
+#include "../include/prng.h"
 
 /**
  * Tell whether an array of this size can exist. A count that a failed call gave, such as
@@ -33,17 +35,32 @@
  * @param size_t item_size
  *   The size of an entry in bytes, at least 1.
  *
- * @return int
- *   1 when it can, otherwise 0: no array has more than PTRDIFF_MAX bytes, because two
+ * @return bool
+ *   true when it can; otherwise false: no array has more than PTRDIFF_MAX bytes, because two
  *   pointers into it couldn't be subtracted then.
  */
-int prng_internal_array_is_possible(size_t count, size_t item_size);
+bool prng_internal_array_is_possible(size_t count, size_t item_size);
 
 /**
- * Let two entries of a pool change places.
+ * Draw some entries of an array, each one of those that are left with the same chance, and put them
+ * in front in the order in which they were drawn. The others stay behind them. It is the loop of
+ * prng_sample() and of prng_shuffle(), which draws all of them.
  *
- * Only the two samples need it. The items of a shuffle have any size, so shuffle.c exchanges
- * their bytes.
+ * @param struct prng *prng
+ *   The generator, which somebody has started.
+ * @param void *items
+ *   The array.
+ * @param size_t count
+ *   The number of its entries.
+ * @param size_t item_size
+ *   The size of an entry in bytes, at least 1.
+ * @param size_t draw_count
+ *   How many entries are drawn, at most the count.
+ */
+void prng_internal_draw_items(struct prng *prng, void *items, size_t count, size_t item_size, size_t draw_count);
+
+/**
+ * Let two entries of a pool change places, in a sample by weight.
  *
  * @param size_t *pool
  *   The pool.
@@ -53,5 +70,23 @@ int prng_internal_array_is_possible(size_t count, size_t item_size);
  *   The position of the other one; may be the same.
  */
 void prng_internal_exchange_entries(size_t *pool, size_t first, size_t second);
+
+/**
+ * Find the entry at a place of a pool after some steps of a sample, without the pool.
+ *
+ * Step i lets the entry i change places with the one at places[i], and the pool was 0, 1, 2 and so
+ * on before.
+ *
+ * @param const size_t *places
+ *   The place of each step, which is never before the step's own.
+ * @param size_t step_count
+ *   The number of steps so far.
+ * @param size_t place
+ *   The place, which isn't in the sample yet: at least step_count.
+ *
+ * @return size_t
+ *   The entry.
+ */
+size_t prng_internal_find_entry(const size_t *places, size_t step_count, size_t place);
 
 #endif // ARRAY_H

@@ -21,12 +21,14 @@
 #ifndef DRAW_UNIT_TESTS_H
 #define DRAW_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests of prng_next_double() and prng_next_below().
  *
- * @return int
- *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_draw_unit_tests(void);
+size_t run_draw_unit_tests(void);
 
 #endif // DRAW_UNIT_TESTS_H

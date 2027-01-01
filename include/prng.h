@@ -17,9 +17,22 @@
  * @file prng.h
  * @brief Random numbers that can be repeated: xoshiro256** with seeds from SplitMix64.
  *
- * The same seed gives the same numbers on every machine. A generator belongs to one thread
- * at a time. Threads that draw at the same time have a generator each, with a seed from
- * prng_child_seed().
+ * The same seed gives the same numbers on every machine. A generator is a variable of the program,
+ * and nothing has to be freed:
+ *
+ *    struct prng prng = prng_start(seed);
+ *    double number = prng_next_double(&prng);
+ *
+ * It belongs to one thread at a time. Threads that draw at the same time have a generator each,
+ * from prng_start_stream(). A copy of a generator gives the same numbers as the first one from
+ * there on.
+ *
+ * The functions that can refuse a call say why: prng_status_codes.h has every answer. Nothing
+ * changes then, not even the generator. Only prng_fill_between() can stop in the middle, when the
+ * generator of the program gives a wrong number.
+ *
+ * A generator of zeros, such as one of a struct that was only cleared, was never started, and gives
+ * no number. In each function, it is the same mistake as a NULL.
  *
  * The numbers aren't for secrets, such as keys and passwords, nor for a draw that somebody
  * has a reason to guess: a few outputs are enough to calculate all the others.
@@ -46,6 +59,12 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "prng_status_codes.h"
+
+/**
+ * The number of words in the state of a generator.
+ */
+#define PRNG_STATE_WORDS 4
 
 /**
  * What prng_next_below() gives when it has no number. It is never a draw, because a draw is
@@ -54,9 +73,18 @@
 #define PRNG_NO_NUMBER UINT64_MAX
 
 /**
- * A generator. prng_create() makes it, and prng_destroy() frees it.
+ * A generator between two numbers. prng_start() makes it. The fields are for the library only.
  */
-struct prng;
+struct prng {
+
+  /**
+   * The state, which is s in figure 4 of the paper. No generator that was started has four zeros,
+   * so four of them say that nobody started it.
+   *
+   * @var uint64_t state[PRNG_STATE_WORDS].
+   */
+  uint64_t state[PRNG_STATE_WORDS];
+};
 
 /**
  * The entries that prng_sample_weighted() draws from, and their weights.
@@ -94,38 +122,30 @@ struct prng_weighted_pool {
 };
 
 /**
- * Create a generator.
+ * Start a generator. To start one again, give it a new value.
  *
  * @param uint64_t seed
  *   The seed. Every number is a good one.
  *
- * @return struct prng*
- *   The generator, which prng_destroy() frees. NULL when the memory is missing.
- */
-struct prng* prng_create(uint64_t seed);
-
-/**
- * Free a generator.
- *
- * @param struct prng *prng
- *   The generator. NULL is allowed, and nothing happens then.
- */
-void prng_destroy(struct prng *prng);
-
-/**
- * Start a generator anew, as if prng_create() had just made it with this seed.
- *
- * It needs no memory, so one generator can serve many streams.
- *
- * @param struct prng *prng
+ * @return struct prng
  *   The generator.
- * @param uint64_t seed
- *   The seed. Every number is a good one.
- *
- * @return int
- *   0 on success. 1 without a generator.
  */
-int prng_seed(struct prng *prng, uint64_t seed);
+struct prng prng_start(uint64_t seed);
+
+/**
+ * Start the generator of a stream: prng_start() with the seed that prng_child_seed() gives. A sum
+ * of the seed and the index would be a seed too, but two streams of two seeds could be the same
+ * then.
+ *
+ * @param uint64_t seed
+ *   The seed that all streams have in common.
+ * @param uint64_t index
+ *   The number of the stream, counted from 0.
+ *
+ * @return struct prng
+ *   The generator.
+ */
+struct prng prng_start_stream(uint64_t seed, uint64_t index);
 
 /**
  * Draw a number of 64 bits: one step of xoshiro256**, as figure 4 of the paper has it.
@@ -134,8 +154,8 @@ int prng_seed(struct prng *prng, uint64_t seed);
  *   The generator.
  *
  * @return uint64_t
- *   The number. Without a generator it is 0, and nothing tells that from a draw: every
- *   number of 64 bits is a good one.
+ *   The number. Without a generator, and for one that nobody started, it is 0, and nothing tells
+ *   that from a draw: every number of 64 bits is a good one.
  */
 uint64_t prng_next(struct prng *prng);
 
@@ -149,9 +169,22 @@ uint64_t prng_next(struct prng *prng);
  *   The generator.
  *
  * @return double
- *   The number. NAN without a generator.
+ *   The number. NaN without a generator, and for one that nobody started.
  */
 double prng_next_double(struct prng *prng);
+
+/**
+ * Do what prng_next_double() does, in the form that other libraries ask for: a function that takes
+ * a void pointer and gives a number from 0 to 1. So it can be handed over as it is, with the
+ * generator as the context.
+ *
+ * @param void *generator
+ *   The struct prng. The compiler can't notice another pointer.
+ *
+ * @return double
+ *   The number. NaN without a generator, and for one that nobody started.
+ */
+double prng_uniform(void *generator);
 
 /**
  * Draw a whole number below a limit, each one with the same chance.
@@ -167,9 +200,54 @@ double prng_next_double(struct prng *prng);
  *   The limit: the number is from 0 to limit - 1.
  *
  * @return uint64_t
- *   The number. PRNG_NO_NUMBER without a generator, and for a limit of 0.
+ *   The number. PRNG_NO_NUMBER without a generator, for one that nobody started, and for a limit of
+ *   0.
  */
 uint64_t prng_next_below(struct prng *prng, uint64_t limit);
+
+/**
+ * A generator of random numbers that belongs to the program: each call gives the next number, 0 or
+ * more and less than 1. prng_uniform() is one.
+ *
+ * @param void *context
+ *   What the program gave with the function, such as the state of its generator.
+ *
+ * @return double
+ *   The number.
+ */
+typedef double (*prng_uniform_function)(void *context);
+
+/**
+ * Fill an array with random numbers between two limits: minimum + number * (maximum - minimum) for
+ * each number of the generator, from the first value on.
+ *
+ * It takes any generator, so a library can fill its arrays with the one of its caller. With a
+ * struct prng, the first two arguments are prng_uniform and its address.
+ *
+ * @param prng_uniform_function uniform
+ *   The generator.
+ * @param void *context
+ *   What the generator gets. It may be NULL when the generator needs nothing.
+ * @param double minimum
+ *   The lower limit, which can come up.
+ * @param double maximum
+ *   The upper limit, which never comes up, also when a sum is rounded up to it: the next number
+ *   below it stands there then. Its distance from the minimum is above 0 and finite.
+ * @param double *values_out
+ *   Receives the numbers.
+ * @param size_t count
+ *   How many.
+ *
+ * @return enum prng_status
+ *   PRNG_OK.
+ *   PRNG_BAD_ARGUMENT for no generator or no array, and for a maximum that isn't above the minimum.
+ *   PRNG_NOT_FINITE for a limit that is NaN or infinite.
+ *   PRNG_TOO_LARGE for limits whose distance is infinite.
+ *   PRNG_CALLBACK_FAILED when the generator gives a number that isn't in [0, 1). The values before
+ *   it are new then, and the others are as they were. The numbers up to it are taken from the
+ *   generator.
+ */
+enum prng_status prng_fill_between(prng_uniform_function uniform, void *context, double minimum, double maximum, double *values_out, size_t count);
 
 /**
  * Draw several entries of a pool. Each draw takes one of the entries that are left, and all
@@ -182,10 +260,12 @@ uint64_t prng_next_below(struct prng *prng, uint64_t limit);
  * i + prng_next_below(prng, pool_size - i). It is Durstenfeld's algorithm 235, but from the
  * first entry on.
  *
- * A sample as large as the pool is a shuffle, but prng_shuffle() gives another order for the
- * same seed. This function draws from the front, so that it can stop when the sample is full,
- * and its entries are of the type size_t. prng_shuffle() draws from the end, and takes
- * entries of any size.
+ * A sample as large as the pool is a shuffle: prng_shuffle() gives the same order for the same
+ * seed.
+ *
+ * The pool isn't in order afterwards. A second sample of it is as random as the first one, but
+ * another than that of a fresh pool. To draw places of an array, prng_sample_places() needs no
+ * pool.
  *
  * With truly random outputs, every ordered sample would have the same chance. A generator
  * has 2^64 seeds, so right after a seed not every ordered sample of 10 out of 100 entries
@@ -200,11 +280,36 @@ uint64_t prng_next_below(struct prng *prng, uint64_t limit);
  * @param size_t sample_size
  *   The number of entries to draw, at most pool_size.
  *
- * @return int
- *   0 on success. 1 for a NULL argument, for a sample larger than the pool, and for a pool
- *   that is larger than any memory. Nothing changes then, not even the generator.
+ * @return enum prng_status
+ *   PRNG_OK.
+ *   PRNG_BAD_ARGUMENT for a NULL argument, and for a generator that nobody started.
+ *   PRNG_TOO_LARGE for a pool that is larger than any memory.
+ *   PRNG_TOO_FEW_ENTRIES for a sample larger than the pool.
  */
-int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size);
+enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size);
+
+/**
+ * Draw several places of an array, none of them twice. The places are counted from 0.
+ *
+ * It takes the same numbers from the generator as prng_sample() with a pool of 0, 1, 2 and so on,
+ * and gives the same sample, without the pool. It needs no memory, but its time grows with the
+ * square of the sample: with 10,000 places, prng_sample() is the better one.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param size_t place_count
+ *   The number of places to draw from.
+ * @param size_t *places_out
+ *   Receives the sample, in the order in which it was drawn.
+ * @param size_t sample_size
+ *   The number of places to draw, at most place_count.
+ *
+ * @return enum prng_status
+ *   PRNG_OK.
+ *   PRNG_BAD_ARGUMENT for a NULL argument, and for a generator that nobody started.
+ *   PRNG_TOO_FEW_ENTRIES for a sample larger than the number of places.
+ */
+enum prng_status prng_sample_places(struct prng *prng, size_t place_count, size_t *places_out, size_t sample_size);
 
 /**
  * Draw several entries of a pool, each with a chance by its weight.
@@ -245,24 +350,51 @@ int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample
  * @param size_t sample_size
  *   The number of entries to draw, at most as many as have a weight above 0.
  *
- * @return int
- *   0 on success. 1 for a NULL argument or array, for an entry that isn't an index into the
- *   weights, for a weight of an entry that is negative, infinite or not a number, for entries
- *   whose weights have a sum above DBL_MAX / 2, for a sample that is too large, and for an
- *   array that is larger than any memory. Nothing changes then, not even the generator.
+ * @return enum prng_status
+ *   PRNG_OK.
+ *   PRNG_BAD_ARGUMENT for a NULL argument or array, for a generator that nobody started, for an
+ *   entry that isn't an index into the weights, and for a weight of an entry that is negative.
+ *   PRNG_NOT_FINITE for a weight of an entry that is NaN or infinite. PRNG_TOO_LARGE for entries
+ *   whose weights have a sum above DBL_MAX / 2, and for an array that is larger than any memory.
+ *   PRNG_TOO_FEW_ENTRIES when fewer entries have a weight above 0 than the sample needs.
  */
-int prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size);
+enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size);
+
+/**
+ * Draw several places of an array of weights, each with a chance by its weight, and none twice.
+ *
+ * It takes the same numbers from the generator as prng_sample_weighted() with a pool of all places
+ * in their order, and gives the same sample, without the pool. It needs no memory. For a sample of
+ * one, it is as fast; its time grows with the square of the sample.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param const double *weights
+ *   The weights: finite, and 0 or more. prng_sample_weighted() says more about them.
+ * @param size_t weight_count
+ *   The number of weights.
+ * @param size_t *places_out
+ *   Receives the sample, in the order in which it was drawn: each one is an index into the weights.
+ * @param size_t sample_size
+ *   The number of places to draw, at most as many as have a weight above 0.
+ *
+ * @return enum prng_status
+ *   What prng_sample_weighted() gives for the same weights. After a refusal, places_out is as it
+ *   was.
+ */
+enum prng_status prng_sample_weighted_places(struct prng *prng, const double *weights, size_t weight_count, size_t *places_out, size_t sample_size);
 
 /**
  * Shuffle an array of any type: Algorithm P in section 3.4.2 of volume 2 of Knuth's The Art
- * of Computer Programming, the Fisher-Yates shuffle.
+ * of Computer Programming, the Fisher-Yates shuffle, but from the first entry on.
  *
- * For i from count down to 2, the entry prng_next_below(prng, i) changes places with the
- * entry i - 1. So an array with 0 or 1 entries takes nothing from the generator. A shuffle
- * needs no memory, however large an entry is.
+ * It is a sample of all entries: for each i from 0, the entry i changes places with the entry
+ * i + prng_next_below(prng, count - i). So prng_sample() with a sample as large as the pool gives
+ * the same order for the same seed, and an array with 0 or 1 entries takes nothing from the
+ * generator. A shuffle needs no memory, however large an entry is.
  *
- * prng_sample() shuffles too, when the sample is as large as the pool. But it draws from the
- * front, so the two give different orders for the same seed.
+ * For an array of size_t or double, prng_shuffle_sizes() and prng_shuffle_doubles() know the size
+ * of an entry. Here, the compiler can't notice when the last two arguments are swapped.
  *
  * With truly random outputs, every order would have the same chance. A generator has 2^64
  * seeds, so right after a seed not every order of more than 20 entries can come up. In all,
@@ -277,11 +409,42 @@ int prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *poo
  * @param size_t item_size
  *   The size of an entry in bytes. It comes after the count, as in qsort().
  *
- * @return int
- *   0 on success. 1 for a NULL argument, for an item_size of 0, and for an array that is
- *   larger than any memory. Nothing changes then, not even the generator.
+ * @return enum prng_status
+ *   PRNG_OK.
+ *   PRNG_BAD_ARGUMENT for a NULL argument, for a generator that nobody started, and for an
+ *   item_size of 0. PRNG_TOO_LARGE for an array that is larger than any memory.
  */
-int prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size);
+enum prng_status prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size);
+
+/**
+ * Shuffle an array of size_t, as prng_shuffle() does.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param size_t *values
+ *   The array.
+ * @param size_t count
+ *   The number of its values.
+ *
+ * @return enum prng_status
+ *   What prng_shuffle() gives.
+ */
+enum prng_status prng_shuffle_sizes(struct prng *prng, size_t *values, size_t count);
+
+/**
+ * Shuffle an array of double, as prng_shuffle() does.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param double *values
+ *   The array.
+ * @param size_t count
+ *   The number of its values.
+ *
+ * @return enum prng_status
+ *   What prng_shuffle() gives.
+ */
+enum prng_status prng_shuffle_doubles(struct prng *prng, double *values, size_t count);
 
 /**
  * Give the seed of a stream: output number index of SplitMix64, counted from 0.

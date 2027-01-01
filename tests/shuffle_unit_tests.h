@@ -21,12 +21,14 @@
 #ifndef SHUFFLE_UNIT_TESTS_H
 #define SHUFFLE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests of prng_shuffle().
  *
- * @return int
- *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_shuffle_unit_tests(void);
+size_t run_shuffle_unit_tests(void);
 
 #endif // SHUFFLE_UNIT_TESTS_H

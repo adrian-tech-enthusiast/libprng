@@ -14,19 +14,21 @@
 */
 
 /**
- * @file allocation_unit_tests.h
- * @brief The unit tests of what happens when the memory is missing.
+ * @file places_unit_tests.h
+ * @brief The unit tests of the samples that need no pool.
  */
 
-#ifndef ALLOCATION_UNIT_TESTS_H
-#define ALLOCATION_UNIT_TESTS_H
+#ifndef PLACES_UNIT_TESTS_H
+#define PLACES_UNIT_TESTS_H
+
+#include <stddef.h>
 
 /**
- * Run the unit tests of what happens when the memory is missing.
+ * Draw places, and compare them with the sample that a pool gives.
  *
- * @return int
- *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_allocation_unit_tests(void);
+size_t run_places_unit_tests(void);
 
-#endif // ALLOCATION_UNIT_TESTS_H
+#endif // PLACES_UNIT_TESTS_H

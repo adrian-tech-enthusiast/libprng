@@ -24,21 +24,42 @@
 #include <stddef.h>
 #include "../include/prng.h"
 #include "array.h"
+#include "generator.h"
 
 /** {@inheritdoc} */
-int prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size) {
-  if (prng == NULL || pool == NULL || sample_size > pool_size) {
-    return 1;
+enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size) {
+  if (!prng_internal_is_started(prng) || pool == NULL) {
+    return PRNG_BAD_ARGUMENT;
   }
   if (!prng_internal_array_is_possible(pool_size, sizeof(*pool))) {
-    return 1;
+    return PRNG_TOO_LARGE;
+  }
+  if (sample_size > pool_size) {
+    return PRNG_TOO_FEW_ENTRIES;
   }
 
-  // Each step draws one of the entries that are left, and puts it behind the sample.
-  for (size_t i = 0; i < sample_size; i++) {
-    size_t rest_count = pool_size - i;
-    size_t drawn = i + (size_t)prng_next_below(prng, rest_count);
-    prng_internal_exchange_entries(pool, i, drawn);
+  prng_internal_draw_items(prng, pool, pool_size, sizeof(*pool), sample_size);
+  return PRNG_OK;
+}
+
+/** {@inheritdoc} */
+enum prng_status prng_sample_places(struct prng *prng, size_t place_count, size_t *places_out, size_t sample_size) {
+  if (!prng_internal_is_started(prng) || places_out == NULL) {
+    return PRNG_BAD_ARGUMENT;
   }
-  return 0;
+  if (sample_size > place_count) {
+    return PRNG_TOO_FEW_ENTRIES;
+  }
+
+  // First, where each step of prng_sample() would find its entry in the pool.
+  for (size_t i = 0; i < sample_size; i++) {
+    size_t rest_count = place_count - i;
+    places_out[i] = i + (size_t)prng_next_below(prng, rest_count);
+  }
+
+  // Then the entry itself, from the last step back: each one needs the places of the steps before.
+  for (size_t i = sample_size; i > 0; i--) {
+    places_out[i - 1] = prng_internal_find_entry(places_out, i - 1, places_out[i - 1]);
+  }
+  return PRNG_OK;
 }

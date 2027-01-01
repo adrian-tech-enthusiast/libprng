@@ -25,10 +25,10 @@
  * the formula that makes a draw, a sample or an order out of the outputs.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
-#include <num.h>
+#include <num_bits.h>
 #include <test.h>
 #include "../include/prng.h"
 #include "generator_unit_tests.h"
@@ -162,10 +162,10 @@ static const struct known_child known_children[] = {
  * @param const uint64_t *expected
  *   The known outputs.
  *
- * @return int
- *   1 when they are, otherwise 0.
+ * @return bool
+ *   true when they are.
  */
-static int gives_outputs(struct prng *prng, const uint64_t *expected) {
+static bool gives_outputs(struct prng *prng, const uint64_t *expected) {
   int wrong_count = 0;
   for (size_t i = 0; i < OUTPUT_COUNT; i++) {
     uint64_t output = prng_next(prng);
@@ -175,54 +175,89 @@ static int gives_outputs(struct prng *prng, const uint64_t *expected) {
 }
 
 /**
- * Check the first outputs of a seed: from a new generator, and from the same one after
- * prng_seed().
+ * Check the first outputs of a seed: from a new generator, and from the same one when it was
+ * started again.
  *
  * @param const struct known_outputs *known
  *   The seed and its outputs.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_seed(const struct known_outputs *known) {
-  struct prng *prng = prng_create(known->seed);
-  int is_right = gives_outputs(prng, known->outputs);
-  int failures = unit_test_report(known->name, is_right != 0, "a new generator gives its known outputs");
-  int status = prng_seed(prng, known->seed);
-  is_right = gives_outputs(prng, known->outputs);
-  prng_destroy(prng);
-  return failures + unit_test_report(known->name, status == 0 && is_right != 0, "a used generator gives them after prng_seed()");
+static size_t check_seed(const struct known_outputs *known) {
+  struct prng prng = prng_start(known->seed);
+  bool is_right = gives_outputs(&prng, known->outputs);
+  size_t failures = unit_test_report(known->name, "a new generator gives its known outputs", is_right);
+  prng = prng_start(known->seed);
+  is_right = gives_outputs(&prng, known->outputs);
+  return failures + unit_test_report(known->name, "a used generator gives them after a new start", is_right);
+}
+
+/**
+ * Check the generator of a stream: it is the one that the seed of the stream gives.
+ *
+ * @param const struct known_child *known
+ *   The stream and its seed.
+ *
+ * @return size_t
+ *   0 when the check passed, otherwise 1.
+ */
+static size_t check_stream(const struct known_child *known) {
+  struct prng twin = prng_start(known->expected);
+  uint64_t expected[OUTPUT_COUNT];
+  for (size_t i = 0; i < OUTPUT_COUNT; i++) {
+    expected[i] = prng_next(&twin);
+  }
+  struct prng prng = prng_start_stream(known->seed, known->index);
+  bool is_right = gives_outputs(&prng, expected);
+  return unit_test_report("prng_start_stream()", known->name, is_right);
 }
 
 /**
  * Check a million outputs. Each one is mixed into one number, so a single wrong output, or
  * two that change places, give another number.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_long_run(void) {
-  struct prng *prng = prng_create(42);
+static size_t check_long_run(void) {
+  struct prng prng = prng_start(42);
   uint64_t mixed = 0;
   for (int i = 0; i < LONG_RUN; i++) {
     uint64_t rotated = num_rotate_left64(mixed, 1);
-    mixed = rotated ^ prng_next(prng);
+    mixed = rotated ^ prng_next(&prng);
   }
-  prng_destroy(prng);
-  return unit_test_report("prng_next()", mixed == UINT64_C(0x9957c03c2e74397c), "a million outputs are right");
+  return unit_test_report("prng_next()", "a million outputs are right", mixed == UINT64_C(0x9957c03c2e74397c));
+}
+
+/**
+ * Check that a copy of a generator goes on as the first one does, and that neither one changes the
+ * other.
+ *
+ * @return size_t
+ *   0 when the check passed, otherwise 1.
+ */
+static size_t check_copy(void) {
+  struct prng prng = prng_start(42);
+  struct prng copy = prng;
+  bool is_first_right = gives_outputs(&prng, known_seeds[1].outputs);
+  bool is_copy_right = gives_outputs(&copy, known_seeds[1].outputs);
+  return unit_test_report("struct prng", "a copy gives the same outputs", is_first_right && is_copy_right);
 }
 
 /** {@inheritdoc} */
-int run_generator_unit_tests(void) {
-  int failures = 0;
+size_t run_generator_unit_tests(void) {
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(known_seeds) / sizeof(known_seeds[0]); i++) {
     failures += check_seed(&known_seeds[i]);
   }
   for (size_t i = 0; i < sizeof(known_children) / sizeof(known_children[0]); i++) {
     const struct known_child *known = &known_children[i];
     uint64_t seed = prng_child_seed(known->seed, known->index);
-    failures += unit_test_report("prng_child_seed()", seed == known->expected, known->name);
+    failures += unit_test_report("prng_child_seed()", known->name, seed == known->expected);
+    failures += check_stream(known);
   }
   failures += check_long_run();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  failures += check_copy();
+  return failures;
 }

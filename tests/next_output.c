@@ -19,8 +19,8 @@
  */
 
 #include <stdint.h>
-#include <num.h>
-#include "../src/generator.h"
+#include <num_bits.h>
+#include "../include/prng.h"
 #include "next_output.h"
 
 /**
