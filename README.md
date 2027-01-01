@@ -17,9 +17,11 @@ Vigna, seeded with [SplitMix64](https://prng.di.unimi.it/splitmix.c).
   can compute it, so threads share no state.
 - **Single draws:** a `double` in [0, 1), and a whole number below a limit, where no number is more
   likely than another.
-- **Samples:** `prng_sample()` draws several entries of a pool, and none of them twice.
-- **Samples by weight:** `prng_sample_weighted()` draws several entries, each with a chance by its
-  weight, such as songs of which some are played more often.
+- **Samples:** `prng_sample_places()` draws several places of an array, and none of them twice.
+  `prng_sample()` does it with the entries of a pool, and is the faster one for a large sample.
+- **Samples by weight:** `prng_sample_weighted_places()` draws several places, each with a chance by
+  its weight, such as songs of which some are played more often. `prng_sample_weighted()` does it
+  with a pool.
 - **Shuffle any type:** `prng_shuffle()` shuffles an array of any entry size in place, in blocks of
   32 bytes. `prng_shuffle_sizes()` and `prng_shuffle_doubles()` know the size of an entry already.
 - **No memory:** a generator is a variable of your program. Nothing is allocated, and nothing has to
@@ -39,9 +41,9 @@ reason to guess, such as a raffle. A few outputs are enough to calculate all the
 | Sebastiano Vigna, [SplitMix64](https://prng.di.unimi.it/splitmix.c), his code (2015) | each output of it, and its constants | `prng_child_seed()` |
 | Sebastiano Vigna, [A PRNG shootout](https://prng.di.unimi.it/), "Generating uniform doubles in the unit interval" | the upper 53 bits of an output become a `double` | `prng_next_double()` |
 | Daniel Lemire, [Fast Random Integer Generation in an Interval](https://doi.org/10.1145/3230636) (ACM Transactions on Modeling and Computer Simulation, 2019; also on [arXiv](https://arxiv.org/abs/1805.10941)), section 3.1 | algorithm 3, the one of OpenBSD: it rejects the lowest outputs, so every number is equally likely | `prng_next_below()` |
-| Richard Durstenfeld, [Algorithm 235: Random permutation](https://doi.org/10.1145/364520.364540) (Communications of the ACM, 1964) | the shuffle in place, by exchanges | `prng_sample()` |
+| Richard Durstenfeld, [Algorithm 235: Random permutation](https://doi.org/10.1145/364520.364540) (Communications of the ACM, 1964) | the shuffle in place, by exchanges | `prng_sample()`, `prng_sample_places()` |
 | Donald E. Knuth, *The Art of Computer Programming*, volume 2: Seminumerical Algorithms, section 3.4.2 | Algorithm P: the Fisher-Yates shuffle from the last entry down, picking one of the first `i` entries | `prng_shuffle()` |
-| R. L. Plackett, [The Analysis of Permutations](https://doi.org/10.2307/2346567) (Applied Statistics, 1975) | the chance of each order: the weight of an entry, divided by the sum of those that aren't drawn yet. It is known as the Plackett-Luce model | `prng_sample_weighted()` |
+| R. L. Plackett, [The Analysis of Permutations](https://doi.org/10.2307/2346567) (Applied Statistics, 1975) | the chance of each order: the weight of an entry, divided by the sum of those that aren't drawn yet. It is known as the Plackett-Luce model | `prng_sample_weighted()`, `prng_sample_weighted_places()` |
 
 What is different:
 
@@ -199,21 +201,13 @@ int main(void) {
   const char *songs[] = {"Morning", "Harbor", "Lanterns", "Rain"};
   const double weights[] = {1, 2, 3, 4};
 
-  // The pool: four weights, and four entries that are indexes into them.
-  size_t entries[] = {0, 1, 2, 3};
-  struct prng_weighted_pool pool = {
-    .weights = weights,
-    .weight_count = 4,
-    .entries = entries,
-    .entry_count = 4,
-  };
-
+  size_t places[2];
   struct prng prng = prng_start(42);
-  enum prng_status status = prng_sample_weighted(&prng, &pool, 2);
+  enum prng_status status = prng_sample_weighted_places(&prng, weights, 4, places, 2);
   if (status != PRNG_OK) {
     return EXIT_FAILURE;
   }
-  printf("The songs are %s and %s.\n", songs[entries[0]], songs[entries[1]]);
+  printf("The songs are %s and %s.\n", songs[places[0]], songs[places[1]]);
   return EXIT_SUCCESS;
 }
 ```
@@ -224,12 +218,13 @@ It prints `The songs are Morning and Lanterns.`
   that, the sum of the weights that are left has to be at least `DBL_MIN`, about 2.2e-308. If it can
   be smaller, multiply all weights by the same large number, such as 1e300. A sum above
   `DBL_MAX / 2`, about 9.0e307, is refused.
-- **An entry with the weight 0 is never drawn.** A sample can't be larger than the number of the
+- **A place with the weight 0 is never drawn.** A sample can't be larger than the number of the
   others.
-- **Weights that change between two draws:** draw one entry with each call. Before the next one, add
-  1 to `pool.entries`, and take 1 from `pool.entry_count`. With the same weights, that gives the
-  same entries as one call.
-- **The time** grows with the size of the sample times the size of the pool.
+- **Weights that change between two draws:** `prng_sample_weighted()` draws from a pool of entries.
+  Draw one entry with each call. Before the next one, add 1 to `pool.entries`, and take 1 from
+  `pool.entry_count`. With the same weights, that gives the same sample as one call.
+- **The time** grows with the number of weights times the square of the sample. With a pool, it
+  grows with the number of weights times the sample.
 
 ### Example 4: shuffle an array of any type
 
@@ -277,7 +272,9 @@ Each function of [`include/prng.h`](include/prng.h) is described there:
 | `double prng_next_double(struct prng *prng)` | draws a number in [0, 1), a multiple of 2^-53; NaN without a generator, and for one that nobody started |
 | `uint64_t prng_next_below(struct prng *prng, uint64_t limit)` | draws a whole number in [0, `limit`), each one with the same chance; `PRNG_NO_NUMBER` without a generator, for one that nobody started, and for a limit of 0 |
 | `enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, size_t sample_size)` | moves `sample_size` entries, drawn at random, to the beginning of the pool |
+| `enum prng_status prng_sample_places(struct prng *prng, size_t place_count, size_t *places_out, size_t sample_size)` | draws places of an array, and needs no pool |
 | `enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weighted_pool *pool, size_t sample_size)` | does what `prng_sample()` does, with a chance by weight; the entries are indexes into the weights |
+| `enum prng_status prng_sample_weighted_places(struct prng *prng, const double *weights, size_t weight_count, size_t *places_out, size_t sample_size)` | draws places with a chance by weight, and needs no pool |
 | `enum prng_status prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size)` | shuffles an array of any type in place |
 | `enum prng_status prng_shuffle_sizes(struct prng *prng, size_t *values, size_t count)` | shuffles an array of `size_t` |
 | `enum prng_status prng_shuffle_doubles(struct prng *prng, double *values, size_t count)` | shuffles an array of `double` |
@@ -310,9 +307,10 @@ are `15780b2e0c2ec716`, `6104d9866d113a7e`, `ae17533239e499a1`, `ecb8ad4703b360a
 |---|---|
 | `seed.c` | makes the seed of each stream from one seed, with SplitMix64 |
 | `generator.c` | starts a generator, says whether somebody has started one, and draws a number of 64 bits, a `double`, or a whole number below a limit, with xoshiro256\*\* |
-| `array.c` | says whether an array of a size can exist, and exchanges two entries of a pool |
-| `sample.c` | draws entries of a pool, each one with the same chance |
+| `array.c` | says whether an array of a size can exist, exchanges two entries of a pool, and finds an entry of a pool that nobody has made |
+| `sample.c` | draws entries of a pool, or places of an array, each one with the same chance |
 | `weighted_sample.c` | draws entries of a pool, each one with a chance by its weight |
+| `weighted_places.c` | does the same with the places of an array |
 | `shuffle.c` | shuffles an array of any type |
 | `status_codes.c` | the sentence for each answer |
 

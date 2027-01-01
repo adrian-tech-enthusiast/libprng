@@ -46,3 +46,25 @@ enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, 
   }
   return PRNG_OK;
 }
+
+/** {@inheritdoc} */
+enum prng_status prng_sample_places(struct prng *prng, size_t place_count, size_t *places_out, size_t sample_size) {
+  if (!prng_internal_is_started(prng) || places_out == NULL) {
+    return PRNG_BAD_ARGUMENT;
+  }
+  if (sample_size > place_count) {
+    return PRNG_TOO_FEW_ENTRIES;
+  }
+
+  // First, where each step of prng_sample() would find its entry in the pool.
+  for (size_t i = 0; i < sample_size; i++) {
+    size_t rest_count = place_count - i;
+    places_out[i] = i + (size_t)prng_next_below(prng, rest_count);
+  }
+
+  // Then the entry itself, from the last step back: each one needs the places of the steps before.
+  for (size_t i = sample_size; i > 0; i--) {
+    places_out[i - 1] = prng_internal_find_entry(places_out, i - 1, places_out[i - 1]);
+  }
+  return PRNG_OK;
+}

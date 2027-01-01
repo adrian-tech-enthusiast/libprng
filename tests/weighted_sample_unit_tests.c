@@ -15,7 +15,7 @@
 
 /**
  * @file weighted_sample_unit_tests.c
- * @brief The unit tests of prng_sample_weighted().
+ * @brief The unit tests of the samples by weight.
  *
  * generator_unit_tests.c says where the known samples come from. No seed is known that gives
  * the largest output, so one test writes the state that gives it.
@@ -191,6 +191,48 @@ static int check_known_sample(const struct known_weighted_sample *known) {
   uint64_t output = prng_next(&prng);
   int difference = memcmp(entries, known->expected, LARGEST_POOL * sizeof(entries[0]));
   return unit_test_report(known->name, status == PRNG_OK && difference == 0 && output == known->next_output, "the sample is the known one");
+}
+
+/**
+ * Check one known sample of all weights without a pool, and how many outputs it takes.
+ *
+ * @param const struct known_weighted_sample *known
+ *   The sample, whose pool holds every index in order.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_known_places(const struct known_weighted_sample *known) {
+  size_t places[LARGEST_POOL];
+  memcpy(places, known->entries, sizeof(places));
+  struct prng prng = prng_start(known->seed);
+  enum prng_status status = prng_sample_weighted_places(&prng, known->weights, known->weight_count, places, known->sample_size);
+  uint64_t output = prng_next(&prng);
+
+  // Nothing is written behind the sample.
+  int wrong_count = 0;
+  for (size_t i = 0; i < LARGEST_POOL; i++) {
+    size_t expected = (i < known->sample_size) ? known->expected[i] : known->entries[i];
+    wrong_count += (places[i] == expected) ? 0 : 1;
+  }
+  return unit_test_report("prng_sample_weighted_places()", status == PRNG_OK && wrong_count == 0 && output == known->next_output, known->name);
+}
+
+/**
+ * Tell whether the pool of a known sample holds the index of each weight, in order.
+ *
+ * @param const struct known_weighted_sample *known
+ *   The sample.
+ *
+ * @return bool
+ *   true when it does.
+ */
+static bool has_whole_pool(const struct known_weighted_sample *known) {
+  size_t in_order_count = 0;
+  while (in_order_count < known->pool_size && known->entries[in_order_count] == in_order_count) {
+    in_order_count++;
+  }
+  return in_order_count == known->weight_count;
 }
 
 /**
@@ -395,6 +437,7 @@ int run_weighted_sample_unit_tests(void) {
   int failures = 0;
   for (size_t i = 0; i < sizeof(known_samples) / sizeof(known_samples[0]); i++) {
     failures += check_known_sample(&known_samples[i]);
+    failures += has_whole_pool(&known_samples[i]) ? check_known_places(&known_samples[i]) : 0;
   }
   failures += check_pairs();
   for (size_t i = 0; i < sizeof(small_sums) / sizeof(small_sums[0]); i++) {

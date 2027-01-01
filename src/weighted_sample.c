@@ -24,6 +24,7 @@
 #include "../include/prng.h"
 #include "array.h"
 #include "generator.h"
+#include "weighted_sample.h"
 
 /**
  * The most that the weights of a pool may add up to. Each draw adds them in another order,
@@ -201,4 +202,19 @@ enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weigh
     weighted_pool_draw(prng, &rest);
   }
   return PRNG_OK;
+}
+
+/** {@inheritdoc} */
+enum prng_status prng_internal_check_weights(const double *weights, size_t weight_count, size_t sample_size) {
+  if (!prng_internal_array_is_possible(weight_count, sizeof(*weights))) {
+    return PRNG_TOO_LARGE;
+  }
+  struct weight_check check = {0};
+  for (size_t i = 0; i < weight_count; i++) {
+    enum prng_status status = check_weight(&check, weights[i]);
+    if (status != PRNG_OK) {
+      return status;
+    }
+  }
+  return finish_check(&check, sample_size);
 }

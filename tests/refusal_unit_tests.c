@@ -25,6 +25,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
@@ -52,6 +53,11 @@
  * The outputs that show the whole state of a generator: it has as many words.
  */
 #define STATE_OUTPUTS 4
+
+/**
+ * Room for the line of a check.
+ */
+#define NAME_SIZE 96
 
 /**
  * The entries before each call.
@@ -446,6 +452,10 @@ static int check_status_without_generator(struct prng *prng, const char *name) {
   double values[ENTRY_COUNT] = {0.0, 1.0, 2.0};
   status = prng_shuffle_doubles(prng, values, ENTRY_COUNT);
   failures += unit_test_report("prng_shuffle_doubles()", status == PRNG_BAD_ARGUMENT, name);
+  status = prng_sample_places(prng, ENTRY_COUNT, entries, 1);
+  failures += unit_test_report("prng_sample_places()", status == PRNG_BAD_ARGUMENT, name);
+  status = prng_sample_weighted_places(prng, good_weights, ENTRY_COUNT, entries, 1);
+  failures += unit_test_report("prng_sample_weighted_places()", status == PRNG_BAD_ARGUMENT, name);
   int difference = memcmp(entries, first_entries, sizeof(entries));
   return failures + unit_test_report("the entries stay", difference == 0, name);
 }
@@ -468,6 +478,10 @@ static int check_nothing_without_generator(struct prng *prng, const char *name) 
   int failures = unit_test_report("prng_sample()", status == PRNG_BAD_ARGUMENT, name);
   status = prng_sample_weighted(prng, &pool, 0);
   failures += unit_test_report("prng_sample_weighted()", status == PRNG_BAD_ARGUMENT, name);
+  status = prng_sample_places(prng, 0, entries, 0);
+  failures += unit_test_report("prng_sample_places()", status == PRNG_BAD_ARGUMENT, name);
+  status = prng_sample_weighted_places(prng, good_weights, 0, entries, 0);
+  failures += unit_test_report("prng_sample_weighted_places()", status == PRNG_BAD_ARGUMENT, name);
   status = prng_shuffle(prng, entries, 0, sizeof(*entries));
   return failures + unit_test_report("prng_shuffle()", status == PRNG_BAD_ARGUMENT, name);
 }
@@ -552,6 +566,49 @@ static int check_refused_typed_shuffles(void) {
 }
 
 /**
+ * Check the samples that need no pool: without an array, and with a sample that is too large.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_refused_places(void) {
+  struct prng prng = prng_start(SEED);
+  size_t places[ENTRY_COUNT];
+  memcpy(places, first_entries, sizeof(places));
+  enum prng_status status = prng_sample_places(&prng, ENTRY_COUNT, NULL, 1);
+  int failures = check_unchanged("places without an array for them", status == PRNG_BAD_ARGUMENT, &prng, places);
+  status = prng_sample_places(&prng, ENTRY_COUNT - 1, places, ENTRY_COUNT);
+  failures += check_unchanged("more places than there are", status == PRNG_TOO_FEW_ENTRIES, &prng, places);
+  status = prng_sample_weighted_places(&prng, good_weights, ENTRY_COUNT, NULL, 1);
+  failures += check_unchanged("places by weight without an array for them", status == PRNG_BAD_ARGUMENT, &prng, places);
+  status = prng_sample_weighted_places(&prng, NULL, ENTRY_COUNT, places, 1);
+  failures += check_unchanged("places without weights", status == PRNG_BAD_ARGUMENT, &prng, places);
+  status = prng_sample_weighted_places(&prng, good_weights, MOST_NUMBERS + 1, places, 1);
+  return failures + check_unchanged("places with one weight more than can exist", status == PRNG_TOO_LARGE, &prng, places);
+}
+
+/**
+ * Check every refused weight, and every refused sample, without a pool.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_refused_weights_of_places(void) {
+  struct prng prng = prng_start(SEED);
+  size_t places[ENTRY_COUNT];
+  memcpy(places, first_entries, sizeof(places));
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(refused_weights) / sizeof(refused_weights[0]); i++) {
+    const struct refused_weights *refused = &refused_weights[i];
+    enum prng_status status = prng_sample_weighted_places(&prng, refused->weights, ENTRY_COUNT, places, refused->sample_size);
+    char name[NAME_SIZE];
+    snprintf(name, sizeof(name), "places with %s", refused->name);
+    failures += check_unchanged(name, status == refused->expected, &prng, places);
+  }
+  return failures;
+}
+
+/**
  * Check a draw below 0.
  *
  * @return int
@@ -582,6 +639,8 @@ int run_refusal_unit_tests(void) {
   failures += check_single_words();
   failures += check_missing_array();
   failures += check_refused_typed_shuffles();
+  failures += check_refused_places();
+  failures += check_refused_weights_of_places();
   failures += check_limit_zero();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -22,6 +22,8 @@ These are shorter now. The old way works as before, and gives the same numbers:
 | Version 3 | Version 4 |
 |---|---|
 | `prng_shuffle(prng, order, count, sizeof(order[0]))` | `prng_shuffle_sizes(&prng, order, count)`, and `prng_shuffle_doubles()` |
+| a pool filled with 0, 1, 2 and so on, and `prng_sample()` | `prng_sample_places(&prng, place_count, places, sample_size)` |
+| the same pool with weights, and `prng_sample_weighted()` | `prng_sample_weighted_places(&prng, weights, weight_count, places, sample_size)` |
 
 A generator before and after:
 
