@@ -503,6 +503,9 @@ static int check_number_without_generator(struct prng *prng, const char *name) {
   double number = prng_next_double(prng);
   bool is_missing = isnan(number);
   failures += unit_test_report("prng_next_double()", is_missing, name);
+  number = prng_uniform(prng);
+  is_missing = isnan(number);
+  failures += unit_test_report("prng_uniform()", is_missing, name);
   uint64_t drawn = prng_next_below(prng, 6);
   uint64_t only_draw = prng_next_below(prng, 1);
   return failures + unit_test_report("prng_next_below()", drawn == PRNG_NO_NUMBER && only_draw == PRNG_NO_NUMBER, name);

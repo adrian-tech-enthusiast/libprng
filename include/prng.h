@@ -173,6 +173,19 @@ uint64_t prng_next(struct prng *prng);
 double prng_next_double(struct prng *prng);
 
 /**
+ * Do what prng_next_double() does, in the form that other libraries ask for: a function that takes
+ * a void pointer and gives a number from 0 to 1. So it can be handed over as it is, with the
+ * generator as the context.
+ *
+ * @param void *generator
+ *   The struct prng. The compiler can't notice another pointer.
+ *
+ * @return double
+ *   The number. NaN without a generator, and for one that nobody started.
+ */
+double prng_uniform(void *generator);
+
+/**
  * Draw a whole number below a limit, each one with the same chance.
  *
  * The remainder of an output alone would prefer the small numbers, because 2^64 isn't a

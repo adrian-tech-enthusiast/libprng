@@ -130,6 +130,11 @@ double prng_next_double(struct prng *prng) {
   return (double)upper_bits * 0x1.0p-53;
 }
 
+/** {@inheritdoc} */
+double prng_uniform(void *generator) {
+  return prng_next_double(generator);
+}
+
 /**
  * Count the outputs that a draw below a limit has to reject: 2^64 mod limit.
  *
