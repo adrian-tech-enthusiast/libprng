@@ -38,12 +38,7 @@ enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, 
     return PRNG_TOO_FEW_ENTRIES;
   }
 
-  // Each step draws one of the entries that are left, and puts it behind the sample.
-  for (size_t i = 0; i < sample_size; i++) {
-    size_t rest_count = pool_size - i;
-    size_t drawn = i + (size_t)prng_next_below(prng, rest_count);
-    prng_internal_exchange_entries(pool, i, drawn);
-  }
+  prng_internal_draw_items(prng, pool, pool_size, sizeof(*pool), sample_size);
   return PRNG_OK;
 }
 

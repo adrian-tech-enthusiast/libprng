@@ -4,7 +4,14 @@ What a program has to change for each new major version of libprng, with the new
 
 ## From version 3 to version 4
 
-The same seed gives the same numbers as before, and the same samples and orders.
+The same seed gives the same numbers as before, and the same samples. **A shuffle gives another
+order than before:** it is a sample of all entries now, and starts at the first entry. The compiler
+can't report that, so compare what your program keeps, such as a result that depends on an order.
+
+| `prng_shuffle()` with ten entries from 0 to 9, for the seed 42 | |
+|---|---|
+| Version 3 | 7, 3, 8, 9, 5, 6, 4, 1, 0, 2 |
+| Version 4 | 2, 1, 3, 7, 8, 9, 4, 0, 6, 5 |
 
 **Look at each comparison with 1 first.** A function that refused a call gave 1 for every reason.
 Now it says which one it was, so `status == 1` finds only some of the refusals. A comparison with 0
@@ -17,7 +24,7 @@ is still right, because `PRNG_OK` is 0.
 | `prng_seed(prng, seed);` | `prng = prng_start(seed);`; the compiler reports the old function |
 | `-lprng -lallocator` | `-lprng`: the library needs no memory, and so no liballocator |
 
-These are shorter now. The old way works as before, and gives the same numbers:
+These are shorter now. The old way works too, and gives the same numbers:
 
 | Version 3 | Version 4 |
 |---|---|
