@@ -139,6 +139,7 @@ static const struct known_fill known_fills[] = {
   {"between -2 and 6", -2.0, 6.0, {-2.0, 0.0, 2.0, 6.0 - 0x1p-50}},
   {"between 1 and 2, a sum that is rounded up to the limit", 1.0, 2.0, {1.0, 1.25, 1.5, 2.0 - 0x1p-52}},
   {"between -2 and -1, the same below 0", -2.0, -1.0, {-2.0, -1.75, -1.5, -1.0 - 0x1p-52}},
+  {"between -0.1 and 0.2, where each step is rounded", -0.1, 0.2, {-0.1, -0.024999999999999994, 0.05000000000000002, 0.19999999999999998}},
   {"between the smallest doubles", 0.0, DBL_TRUE_MIN, {0.0, 0.0, 0.0, 0.0}},
 };
 
