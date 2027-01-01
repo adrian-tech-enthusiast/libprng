@@ -23,7 +23,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../include/prng.h"
@@ -145,10 +144,10 @@ static void make_expected_pool(const struct known_sample *known, size_t *pool_ou
  * @param const struct known_sample *known
  *   The sample.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_known_sample(const struct known_sample *known) {
+static size_t check_known_sample(const struct known_sample *known) {
   size_t pool[LARGEST_POOL];
   fill_entries(pool, LARGEST_POOL);
   struct prng prng = prng_start(known->seed);
@@ -157,7 +156,7 @@ static int check_known_sample(const struct known_sample *known) {
   size_t expected[LARGEST_POOL];
   make_expected_pool(known, expected);
   int difference = memcmp(pool, expected, sizeof(pool));
-  return unit_test_report(known->name, status == PRNG_OK && difference == 0 && output == known->next_output, "the sample is the known one, and the others are behind it");
+  return unit_test_report(known->name, "the sample is the known one, and the others are behind it", status == PRNG_OK && difference == 0 && output == known->next_output);
 }
 
 /**
@@ -185,29 +184,29 @@ static bool is_pool_whole(const size_t *pool, size_t pool_size) {
 /**
  * Check that no entry gets lost, for every size of a sample from none to the whole pool.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_pool_stays_whole(void) {
+static size_t check_pool_stays_whole(void) {
   size_t pool[WHOLE_POOL];
   fill_entries(pool, WHOLE_POOL);
   struct prng prng = prng_start(1);
-  int failed_count = 0;
+  size_t failed_count = 0;
   for (size_t sample_size = 0; sample_size <= WHOLE_POOL; sample_size++) {
     enum prng_status status = prng_sample(&prng, pool, WHOLE_POOL, sample_size);
     bool is_whole = is_pool_whole(pool, WHOLE_POOL);
     failed_count += (status == PRNG_OK && is_whole) ? 0 : 1;
   }
-  return unit_test_report("prng_sample()", failed_count == 0, "the pool still holds each entry once");
+  return unit_test_report("prng_sample()", "the pool still holds each entry once", failed_count == 0);
 }
 
 /**
  * Check that 200,000 samples are those of version 3.2.0, for each size of a pool and of a sample.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_old_samples(void) {
+static size_t check_old_samples(void) {
   uint64_t checksum = 0;
   int refused_count = 0;
   for (uint64_t seed = 0; seed < OLD_TRIALS; seed++) {
@@ -223,16 +222,16 @@ static int check_old_samples(void) {
     }
     checksum = checksum * 31 + prng_next(&prng);
   }
-  return unit_test_report("prng_sample()", refused_count == 0 && checksum == OLD_CHECKSUM, "200,000 samples are those of version 3.2.0");
+  return unit_test_report("prng_sample()", "200,000 samples are those of version 3.2.0", refused_count == 0 && checksum == OLD_CHECKSUM);
 }
 
 /**
  * Check that every ordered pair out of five entries comes up equally often.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_pairs(void) {
+static size_t check_pairs(void) {
   long counts[PAIR_POOL * PAIR_POOL] = {0};
   struct prng prng = prng_start(2);
   int refused_count = 0;
@@ -250,17 +249,17 @@ static int check_pairs(void) {
     chances[i] = (i / PAIR_POOL == i % PAIR_POOL) ? 0.0 : PAIR_CHANCE;
   }
   size_t unlikely_count = count_unlikely(counts, chances, PAIR_POOL * PAIR_POOL, PAIR_TRIALS);
-  return unit_test_report("prng_sample()", refused_count == 0 && unlikely_count == 0, "each of the 20 ordered pairs has the same chance");
+  return unit_test_report("prng_sample()", "each of the 20 ordered pairs has the same chance", refused_count == 0 && unlikely_count == 0);
 }
 
 /** {@inheritdoc} */
-int run_sample_unit_tests(void) {
-  int failures = 0;
+size_t run_sample_unit_tests(void) {
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(known_samples) / sizeof(known_samples[0]); i++) {
     failures += check_known_sample(&known_samples[i]);
   }
   failures += check_pool_stays_whole();
   failures += check_old_samples();
   failures += check_pairs();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

@@ -21,12 +21,14 @@
 #ifndef SAMPLE_UNIT_TESTS_H
 #define SAMPLE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests of prng_sample().
  *
- * @return int
- *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_sample_unit_tests(void);
+size_t run_sample_unit_tests(void);
 
 #endif // SAMPLE_UNIT_TESTS_H

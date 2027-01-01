@@ -22,7 +22,6 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdlib.h>
 #include <test.h>
 #include "../include/prng.h"
 #include "fill_unit_tests.h"
@@ -257,10 +256,10 @@ static size_t count_written(const double *values, size_t first) {
  * @param const struct known_fill *known
  *   The limits and the values.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_known_fill(const struct known_fill *known) {
+static size_t check_known_fill(const struct known_fill *known) {
   struct number_list list = {.numbers = good_numbers, .taken_count = 0};
   double values[VALUE_COUNT];
   clear_values(values);
@@ -269,7 +268,7 @@ static int check_known_fill(const struct known_fill *known) {
   for (size_t i = 0; i < VALUE_COUNT; i++) {
     wrong_count += (values[i] == known->expected[i]) ? 0 : 1;
   }
-  return unit_test_report("prng_fill_between()", status == PRNG_OK && wrong_count == 0 && list.taken_count == VALUE_COUNT, known->name);
+  return unit_test_report("prng_fill_between()", known->name, status == PRNG_OK && wrong_count == 0 && list.taken_count == VALUE_COUNT);
 }
 
 /**
@@ -278,10 +277,10 @@ static int check_known_fill(const struct known_fill *known) {
  * @param const struct refused_limits *refused
  *   The limits.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_refused_limits(const struct refused_limits *refused) {
+static size_t check_refused_limits(const struct refused_limits *refused) {
   struct number_list list = {.numbers = good_numbers, .taken_count = 0};
   double values[VALUE_COUNT];
   clear_values(values);
@@ -289,7 +288,7 @@ static int check_refused_limits(const struct refused_limits *refused) {
   enum prng_status empty_status = prng_fill_between(next_number, &list, refused->minimum, refused->maximum, values, 0);
   size_t written_count = count_written(values, 0);
   bool is_refused = (status == refused->expected && empty_status == refused->expected);
-  return unit_test_report("prng_fill_between()", is_refused && written_count == 0 && list.taken_count == 0, refused->name);
+  return unit_test_report("prng_fill_between()", refused->name, is_refused && written_count == 0 && list.taken_count == 0);
 }
 
 /**
@@ -298,10 +297,10 @@ static int check_refused_limits(const struct refused_limits *refused) {
  * @param const struct wrong_number *wrong
  *   The number, which is the third one.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_wrong_number(const struct wrong_number *wrong) {
+static size_t check_wrong_number(const struct wrong_number *wrong) {
   const double numbers[VALUE_COUNT] = {0.5, 0.25, wrong->number, 0.5};
   struct number_list list = {.numbers = numbers, .taken_count = 0};
   double values[VALUE_COUNT];
@@ -310,39 +309,39 @@ static int check_wrong_number(const struct wrong_number *wrong) {
   size_t written_count = count_written(values, 2);
   bool are_first_right = (values[0] == 2.0 && values[1] == 1.0);
   bool is_refused = (status == PRNG_CALLBACK_FAILED && list.taken_count == 3);
-  return unit_test_report("prng_fill_between()", is_refused && are_first_right && written_count == 0, wrong->name);
+  return unit_test_report("prng_fill_between()", wrong->name, is_refused && are_first_right && written_count == 0);
 }
 
 /**
  * Check a call without a generator, one without an array, and ones that need less.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_arguments(void) {
+static size_t check_arguments(void) {
   struct number_list list = {.numbers = good_numbers, .taken_count = 0};
   double values[VALUE_COUNT];
   clear_values(values);
   enum prng_status status = prng_fill_between(NULL, &list, 0.0, 1.0, values, VALUE_COUNT);
   size_t written_count = count_written(values, 0);
-  int failures = unit_test_report("prng_fill_between()", status == PRNG_BAD_ARGUMENT && written_count == 0, "no generator");
+  size_t failures = unit_test_report("prng_fill_between()", "no generator", status == PRNG_BAD_ARGUMENT && written_count == 0);
   status = prng_fill_between(next_number, &list, 0.0, 1.0, NULL, VALUE_COUNT);
-  failures += unit_test_report("prng_fill_between()", status == PRNG_BAD_ARGUMENT && list.taken_count == 0, "no array");
+  failures += unit_test_report("prng_fill_between()", "no array", status == PRNG_BAD_ARGUMENT && list.taken_count == 0);
   status = prng_fill_between(next_number, &list, 0.0, 1.0, values, 0);
   written_count = count_written(values, 0);
-  failures += unit_test_report("prng_fill_between()", status == PRNG_OK && written_count == 0 && list.taken_count == 0, "no value at all");
+  failures += unit_test_report("prng_fill_between()", "no value at all", status == PRNG_OK && written_count == 0 && list.taken_count == 0);
   status = prng_fill_between(give_half, NULL, 0.0, 1.0, values, 1);
   written_count = count_written(values, 1);
-  return failures + unit_test_report("prng_fill_between()", status == PRNG_OK && values[0] == 0.5 && written_count == 0, "a generator that needs no context");
+  return failures + unit_test_report("prng_fill_between()", "a generator that needs no context", status == PRNG_OK && values[0] == 0.5 && written_count == 0);
 }
 
 /**
  * Fill an array with the generator of this library, and with one that nobody started.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_own_generator(void) {
+static size_t check_own_generator(void) {
   struct prng prng = prng_start(42);
   struct prng twin = prng;
   double values[DRAWN_COUNT];
@@ -352,17 +351,17 @@ static int check_own_generator(void) {
     double number = prng_next_double(&twin);
     wrong_count += (values[i] == number - 0.5) ? 0 : 1;
   }
-  int failures = unit_test_report("prng_fill_between()", status == PRNG_OK && wrong_count == 0, "1,000 numbers of prng_uniform()");
+  size_t failures = unit_test_report("prng_fill_between()", "1,000 numbers of prng_uniform()", status == PRNG_OK && wrong_count == 0);
   struct prng nobody = {.state = {0}};
   clear_values(values);
   status = prng_fill_between(prng_uniform, &nobody, -0.5, 0.5, values, VALUE_COUNT);
   size_t written_count = count_written(values, 0);
-  return failures + unit_test_report("prng_fill_between()", status == PRNG_CALLBACK_FAILED && written_count == 0, "a generator that nobody started");
+  return failures + unit_test_report("prng_fill_between()", "a generator that nobody started", status == PRNG_CALLBACK_FAILED && written_count == 0);
 }
 
 /** {@inheritdoc} */
-int run_fill_unit_tests(void) {
-  int failures = 0;
+size_t run_fill_unit_tests(void) {
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(known_fills) / sizeof(known_fills[0]); i++) {
     failures += check_known_fill(&known_fills[i]);
   }
@@ -374,5 +373,5 @@ int run_fill_unit_tests(void) {
   }
   failures += check_arguments();
   failures += check_own_generator();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

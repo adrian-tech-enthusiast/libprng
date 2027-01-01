@@ -21,12 +21,14 @@
 #ifndef FILL_UNIT_TESTS_H
 #define FILL_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Fill arrays between two limits, with good generators and with wrong ones.
  *
- * @return int
- *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_fill_unit_tests(void);
+size_t run_fill_unit_tests(void);
 
 #endif // FILL_UNIT_TESTS_H

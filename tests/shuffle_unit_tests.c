@@ -24,7 +24,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../include/prng.h"
@@ -135,17 +134,17 @@ static const size_t item_sizes[] = {1, 8, 31, 32, 33, 64, 65, LARGEST_ITEM_SIZE}
  * @param const struct known_order *known
  *   The order.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_known_order(const struct known_order *known) {
+static size_t check_known_order(const struct known_order *known) {
   size_t entries[LARGEST_KNOWN_COUNT];
   fill_entries(entries, LARGEST_KNOWN_COUNT);
   struct prng prng = prng_start(known->seed);
   enum prng_status status = prng_shuffle(&prng, entries, known->count, sizeof(*entries));
   uint64_t output = prng_next(&prng);
   int difference = memcmp(entries, known->expected, LARGEST_KNOWN_COUNT * sizeof(entries[0]));
-  return unit_test_report(known->name, status == PRNG_OK && difference == 0 && output == known->next_output, "the order is the known one");
+  return unit_test_report(known->name, "the order is the known one", status == PRNG_OK && difference == 0 && output == known->next_output);
 }
 
 /**
@@ -154,17 +153,17 @@ static int check_known_order(const struct known_order *known) {
  * @param const struct known_order *known
  *   The order.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_typed_order(const struct known_order *known) {
+static size_t check_typed_order(const struct known_order *known) {
   size_t entries[LARGEST_KNOWN_COUNT];
   fill_entries(entries, LARGEST_KNOWN_COUNT);
   struct prng prng = prng_start(known->seed);
   enum prng_status status = prng_shuffle_sizes(&prng, entries, known->count);
   uint64_t output = prng_next(&prng);
   int difference = memcmp(entries, known->expected, LARGEST_KNOWN_COUNT * sizeof(entries[0]));
-  int failures = unit_test_report("prng_shuffle_sizes()", status == PRNG_OK && difference == 0 && output == known->next_output, known->name);
+  size_t failures = unit_test_report("prng_shuffle_sizes()", known->name, status == PRNG_OK && difference == 0 && output == known->next_output);
   double values[LARGEST_KNOWN_COUNT];
   for (size_t i = 0; i < LARGEST_KNOWN_COUNT; i++) {
     values[i] = (double)i + 0.5;
@@ -177,7 +176,7 @@ static int check_typed_order(const struct known_order *known) {
     double expected = (double)known->expected[i] + 0.5;
     wrong_count += (values[i] == expected) ? 0 : 1;
   }
-  return failures + unit_test_report("prng_shuffle_doubles()", status == PRNG_OK && wrong_count == 0 && output == known->next_output, known->name);
+  return failures + unit_test_report("prng_shuffle_doubles()", known->name, status == PRNG_OK && wrong_count == 0 && output == known->next_output);
 }
 
 /**
@@ -225,10 +224,10 @@ static size_t count_wrong_bytes(const unsigned char *bytes, const size_t *order,
  * @param size_t item_size
  *   The size.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_item_size(size_t item_size) {
+static size_t check_item_size(size_t item_size) {
   unsigned char bytes[ITEM_COUNT * LARGEST_ITEM_SIZE];
   for (size_t i = 0; i < ITEM_COUNT * item_size; i++) {
     bytes[i] = item_byte(i / item_size, i % item_size);
@@ -240,16 +239,16 @@ static int check_item_size(size_t item_size) {
   size_t wrong_count = count_wrong_bytes(bytes, known_orders[0].expected, item_size);
   char name[NAME_SIZE];
   snprintf(name, sizeof(name), "entries of %zu bytes stay whole", item_size);
-  return unit_test_report("prng_shuffle()", status == PRNG_OK && wrong_count == 0, name);
+  return unit_test_report("prng_shuffle()", name, status == PRNG_OK && wrong_count == 0);
 }
 
 /**
  * Check that a shuffle is the sample of all entries: the same order, and as many outputs.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int compare_with_samples(void) {
+static size_t compare_with_samples(void) {
   int wrong_count = 0;
   for (uint64_t seed = 0; seed < SAMPLE_TRIALS; seed++) {
     size_t shuffled[LARGEST_KNOWN_COUNT];
@@ -267,7 +266,7 @@ static int compare_with_samples(void) {
     uint64_t sampler_output = prng_next(&sampler);
     wrong_count += (is_done && difference == 0 && shuffler_output == sampler_output) ? 0 : 1;
   }
-  return unit_test_report("prng_shuffle_sizes()", wrong_count == 0, "a shuffle is the sample of all entries");
+  return unit_test_report("prng_shuffle_sizes()", "a shuffle is the sample of all entries", wrong_count == 0);
 }
 
 /**
@@ -290,10 +289,10 @@ static bool is_order(size_t place) {
  * Check that every order of four entries comes up equally often, when each shuffle has a seed of
  * its own.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_orders(void) {
+static size_t check_orders(void) {
   long counts[ORDER_PLACES] = {0};
   int refused_count = 0;
   for (long i = 0; i < ORDER_TRIALS; i++) {
@@ -315,12 +314,12 @@ static int check_orders(void) {
   }
   printf("The chi-squared statistic of the 24 orders is %.2f.\n", chi_squared);
   bool is_fair = (chi_squared > LEAST_CHI_SQUARED && chi_squared < MOST_CHI_SQUARED);
-  return unit_test_report("prng_shuffle()", refused_count == 0 && impossible_count == 0 && is_fair, "each of the 24 orders has the same chance");
+  return unit_test_report("prng_shuffle()", "each of the 24 orders has the same chance", refused_count == 0 && impossible_count == 0 && is_fair);
 }
 
 /** {@inheritdoc} */
-int run_shuffle_unit_tests(void) {
-  int failures = 0;
+size_t run_shuffle_unit_tests(void) {
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(known_orders) / sizeof(known_orders[0]); i++) {
     failures += check_known_order(&known_orders[i]);
     failures += check_typed_order(&known_orders[i]);
@@ -330,5 +329,5 @@ int run_shuffle_unit_tests(void) {
   }
   failures += compare_with_samples();
   failures += check_orders();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

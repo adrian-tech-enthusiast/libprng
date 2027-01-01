@@ -28,7 +28,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <num_bits.h>
 #include <test.h>
 #include "../include/prng.h"
@@ -182,16 +181,16 @@ static bool gives_outputs(struct prng *prng, const uint64_t *expected) {
  * @param const struct known_outputs *known
  *   The seed and its outputs.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_seed(const struct known_outputs *known) {
+static size_t check_seed(const struct known_outputs *known) {
   struct prng prng = prng_start(known->seed);
   bool is_right = gives_outputs(&prng, known->outputs);
-  int failures = unit_test_report(known->name, is_right, "a new generator gives its known outputs");
+  size_t failures = unit_test_report(known->name, "a new generator gives its known outputs", is_right);
   prng = prng_start(known->seed);
   is_right = gives_outputs(&prng, known->outputs);
-  return failures + unit_test_report(known->name, is_right, "a used generator gives them after a new start");
+  return failures + unit_test_report(known->name, "a used generator gives them after a new start", is_right);
 }
 
 /**
@@ -200,10 +199,10 @@ static int check_seed(const struct known_outputs *known) {
  * @param const struct known_child *known
  *   The stream and its seed.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_stream(const struct known_child *known) {
+static size_t check_stream(const struct known_child *known) {
   struct prng twin = prng_start(known->expected);
   uint64_t expected[OUTPUT_COUNT];
   for (size_t i = 0; i < OUTPUT_COUNT; i++) {
@@ -211,54 +210,54 @@ static int check_stream(const struct known_child *known) {
   }
   struct prng prng = prng_start_stream(known->seed, known->index);
   bool is_right = gives_outputs(&prng, expected);
-  return unit_test_report("prng_start_stream()", is_right, known->name);
+  return unit_test_report("prng_start_stream()", known->name, is_right);
 }
 
 /**
  * Check a million outputs. Each one is mixed into one number, so a single wrong output, or
  * two that change places, give another number.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_long_run(void) {
+static size_t check_long_run(void) {
   struct prng prng = prng_start(42);
   uint64_t mixed = 0;
   for (int i = 0; i < LONG_RUN; i++) {
     uint64_t rotated = num_rotate_left64(mixed, 1);
     mixed = rotated ^ prng_next(&prng);
   }
-  return unit_test_report("prng_next()", mixed == UINT64_C(0x9957c03c2e74397c), "a million outputs are right");
+  return unit_test_report("prng_next()", "a million outputs are right", mixed == UINT64_C(0x9957c03c2e74397c));
 }
 
 /**
  * Check that a copy of a generator goes on as the first one does, and that neither one changes the
  * other.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_copy(void) {
+static size_t check_copy(void) {
   struct prng prng = prng_start(42);
   struct prng copy = prng;
   bool is_first_right = gives_outputs(&prng, known_seeds[1].outputs);
   bool is_copy_right = gives_outputs(&copy, known_seeds[1].outputs);
-  return unit_test_report("struct prng", is_first_right && is_copy_right, "a copy gives the same outputs");
+  return unit_test_report("struct prng", "a copy gives the same outputs", is_first_right && is_copy_right);
 }
 
 /** {@inheritdoc} */
-int run_generator_unit_tests(void) {
-  int failures = 0;
+size_t run_generator_unit_tests(void) {
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(known_seeds) / sizeof(known_seeds[0]); i++) {
     failures += check_seed(&known_seeds[i]);
   }
   for (size_t i = 0; i < sizeof(known_children) / sizeof(known_children[0]); i++) {
     const struct known_child *known = &known_children[i];
     uint64_t seed = prng_child_seed(known->seed, known->index);
-    failures += unit_test_report("prng_child_seed()", seed == known->expected, known->name);
+    failures += unit_test_report("prng_child_seed()", known->name, seed == known->expected);
     failures += check_stream(known);
   }
   failures += check_long_run();
   failures += check_copy();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

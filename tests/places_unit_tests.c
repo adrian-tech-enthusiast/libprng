@@ -25,7 +25,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../include/prng.h"
@@ -96,10 +95,10 @@ static void clear_places(size_t *places_out) {
 /**
  * Compare the places with the sample of a pool, for each sample of up to 60 places.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_every_size(void) {
+static size_t check_every_size(void) {
   int wrong_count = 0;
   for (size_t place_count = 0; place_count <= LARGEST_COUNT; place_count++) {
     for (size_t sample_size = 0; sample_size <= place_count; sample_size++) {
@@ -118,17 +117,17 @@ static int check_every_size(void) {
       wrong_count += (are_ready && is_same && output == expected_output) ? 0 : 1;
     }
   }
-  return unit_test_report("prng_sample_places()", wrong_count == 0, "each sample of up to 60 places is the one of a pool");
+  return unit_test_report("prng_sample_places()", "each sample of up to 60 places is the one of a pool", wrong_count == 0);
 }
 
 /**
  * Draw places out of more than any pool could hold. A second program gave the expected ones, from
  * the formula in prng.h.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_far_places(void) {
+static size_t check_far_places(void) {
   static const uint64_t expected[FAR_SAMPLE] = {UINT64_C(0x15780b2e0c2ec716), UINT64_C(0x6104d9866d113a7f), UINT64_C(0xae17533239e499a3)};
   struct prng prng = prng_start(42);
   size_t places[FAR_SAMPLE];
@@ -137,7 +136,7 @@ static int check_far_places(void) {
   for (size_t i = 0; i < FAR_SAMPLE; i++) {
     wrong_count += (places[i] == expected[i]) ? 0 : 1;
   }
-  return unit_test_report("prng_sample_places()", status == PRNG_OK && wrong_count == 0, "3 of SIZE_MAX places");
+  return unit_test_report("prng_sample_places()", "3 of SIZE_MAX places", status == PRNG_OK && wrong_count == 0);
 }
 
 /**
@@ -162,10 +161,10 @@ static void draw_weights(struct prng *prng, double *weights_out) {
  * Compare the places with the sample by weight of a pool, for many weights and sizes. A sample that
  * is too large for its weights has to be refused by both.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_weights(void) {
+static size_t check_weights(void) {
   struct prng source = prng_start(7);
   int wrong_count = 0;
   int refused_count = 0;
@@ -189,8 +188,8 @@ static int check_weights(void) {
     wrong_count += (status == pool_status && is_same && state_difference == 0) ? 0 : 1;
     refused_count += (status == PRNG_TOO_FEW_ENTRIES) ? 1 : 0;
   }
-  int failures = unit_test_report("prng_sample_weighted_places()", wrong_count == 0, "5,000 samples are those of a pool");
-  return failures + unit_test_report("the weights of the tests", refused_count > WEIGHT_ROUNDS / 10 && refused_count < WEIGHT_ROUNDS / 2, "some samples are too large for them, and most aren't");
+  size_t failures = unit_test_report("prng_sample_weighted_places()", "5,000 samples are those of a pool", wrong_count == 0);
+  return failures + unit_test_report("the weights of the tests", "some samples are too large for them, and most aren't", refused_count > WEIGHT_ROUNDS / 10 && refused_count < WEIGHT_ROUNDS / 2);
 }
 
 /**
@@ -240,26 +239,26 @@ static const struct edge_case edge_cases[] = {
 /**
  * Draw one place in each of the cases.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_edges(void) {
-  int failures = 0;
+static size_t check_edges(void) {
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(edge_cases) / sizeof(edge_cases[0]); i++) {
     struct prng prng;
     set_next_output(&prng, edge_cases[i].output);
     size_t place = UNTOUCHED_PLACE;
     enum prng_status status = prng_sample_weighted_places(&prng, edge_cases[i].weights, EDGE_COUNT, &place, 1);
-    failures += unit_test_report("prng_sample_weighted_places()", status == PRNG_OK && place == edge_cases[i].expected, edge_cases[i].name);
+    failures += unit_test_report("prng_sample_weighted_places()", edge_cases[i].name, status == PRNG_OK && place == edge_cases[i].expected);
   }
   return failures;
 }
 
 /** {@inheritdoc} */
-int run_places_unit_tests(void) {
-  int failures = check_every_size();
+size_t run_places_unit_tests(void) {
+  size_t failures = check_every_size();
   failures += check_far_places();
   failures += check_weights();
   failures += check_edges();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }
