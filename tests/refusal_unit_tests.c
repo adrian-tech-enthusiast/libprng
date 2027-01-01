@@ -441,6 +441,11 @@ static int check_status_without_generator(struct prng *prng, const char *name) {
   failures += unit_test_report("prng_sample_weighted()", status == PRNG_BAD_ARGUMENT, name);
   status = prng_shuffle(prng, entries, ENTRY_COUNT, sizeof(*entries));
   failures += unit_test_report("prng_shuffle()", status == PRNG_BAD_ARGUMENT, name);
+  status = prng_shuffle_sizes(prng, entries, ENTRY_COUNT);
+  failures += unit_test_report("prng_shuffle_sizes()", status == PRNG_BAD_ARGUMENT, name);
+  double values[ENTRY_COUNT] = {0.0, 1.0, 2.0};
+  status = prng_shuffle_doubles(prng, values, ENTRY_COUNT);
+  failures += unit_test_report("prng_shuffle_doubles()", status == PRNG_BAD_ARGUMENT, name);
   int difference = memcmp(entries, first_entries, sizeof(entries));
   return failures + unit_test_report("the entries stay", difference == 0, name);
 }
@@ -526,6 +531,27 @@ static int check_missing_array(void) {
 }
 
 /**
+ * Check the shuffles that know the type of an entry: without an array, and with too many entries.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_refused_typed_shuffles(void) {
+  struct prng prng = prng_start(SEED);
+  size_t entries[ENTRY_COUNT];
+  memcpy(entries, first_entries, sizeof(entries));
+  enum prng_status status = prng_shuffle_sizes(&prng, NULL, ENTRY_COUNT);
+  int failures = check_unchanged("a shuffle of sizes without an array", status == PRNG_BAD_ARGUMENT, &prng, entries);
+  status = prng_shuffle_sizes(&prng, entries, MOST_NUMBERS + 1);
+  failures += check_unchanged("one size more than can exist", status == PRNG_TOO_LARGE, &prng, entries);
+  status = prng_shuffle_doubles(&prng, NULL, ENTRY_COUNT);
+  failures += check_unchanged("a shuffle of doubles without an array", status == PRNG_BAD_ARGUMENT, &prng, entries);
+  double value = 1.0;
+  status = prng_shuffle_doubles(&prng, &value, MOST_NUMBERS + 1);
+  return failures + check_unchanged("one double more than can exist", status == PRNG_TOO_LARGE && value == 1.0, &prng, entries);
+}
+
+/**
  * Check a draw below 0.
  *
  * @return int
@@ -555,6 +581,7 @@ int run_refusal_unit_tests(void) {
   failures += check_number_without_generator(&nobody, "no number from a generator that nobody started");
   failures += check_single_words();
   failures += check_missing_array();
+  failures += check_refused_typed_shuffles();
   failures += check_limit_zero();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -15,7 +15,7 @@
 
 /**
  * @file shuffle_unit_tests.c
- * @brief The unit tests of prng_shuffle().
+ * @brief The unit tests of the shuffles.
  *
  * generator_unit_tests.c says where the known orders come from.
  */
@@ -134,6 +134,38 @@ static int check_known_order(const struct known_order *known) {
 }
 
 /**
+ * Check one known order with the functions that know the type of an entry.
+ *
+ * @param const struct known_order *known
+ *   The order.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_typed_order(const struct known_order *known) {
+  size_t entries[LARGEST_KNOWN_COUNT];
+  fill_entries(entries, LARGEST_KNOWN_COUNT);
+  struct prng prng = prng_start(known->seed);
+  enum prng_status status = prng_shuffle_sizes(&prng, entries, known->count);
+  uint64_t output = prng_next(&prng);
+  int difference = memcmp(entries, known->expected, LARGEST_KNOWN_COUNT * sizeof(entries[0]));
+  int failures = unit_test_report("prng_shuffle_sizes()", status == PRNG_OK && difference == 0 && output == known->next_output, known->name);
+  double values[LARGEST_KNOWN_COUNT];
+  for (size_t i = 0; i < LARGEST_KNOWN_COUNT; i++) {
+    values[i] = (double)i + 0.5;
+  }
+  prng = prng_start(known->seed);
+  status = prng_shuffle_doubles(&prng, values, known->count);
+  output = prng_next(&prng);
+  int wrong_count = 0;
+  for (size_t i = 0; i < LARGEST_KNOWN_COUNT; i++) {
+    double expected = (double)known->expected[i] + 0.5;
+    wrong_count += (values[i] == expected) ? 0 : 1;
+  }
+  return failures + unit_test_report("prng_shuffle_doubles()", status == PRNG_OK && wrong_count == 0 && output == known->next_output, known->name);
+}
+
+/**
  * Give a byte of an entry. No two entries have the same bytes, and neither have two places
  * of one entry that are 32 bytes apart.
  *
@@ -229,6 +261,7 @@ int run_shuffle_unit_tests(void) {
   int failures = 0;
   for (size_t i = 0; i < sizeof(known_orders) / sizeof(known_orders[0]); i++) {
     failures += check_known_order(&known_orders[i]);
+    failures += check_typed_order(&known_orders[i]);
   }
   for (size_t i = 0; i < sizeof(item_sizes) / sizeof(item_sizes[0]); i++) {
     failures += check_item_size(item_sizes[i]);

@@ -275,6 +275,9 @@ enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weigh
  * prng_sample() shuffles too, when the sample is as large as the pool. But it draws from the
  * front, so the two give different orders for the same seed.
  *
+ * For an array of size_t or double, prng_shuffle_sizes() and prng_shuffle_doubles() know the size
+ * of an entry. Here, the compiler can't notice when the last two arguments are swapped.
+ *
  * With truly random outputs, every order would have the same chance. A generator has 2^64
  * seeds, so right after a seed not every order of more than 20 entries can come up. In all,
  * a generator has 2^256 - 1 states, which is enough for the orders of 57 entries.
@@ -294,6 +297,36 @@ enum prng_status prng_sample_weighted(struct prng *prng, const struct prng_weigh
  *   item_size of 0. PRNG_TOO_LARGE for an array that is larger than any memory.
  */
 enum prng_status prng_shuffle(struct prng *prng, void *items, size_t count, size_t item_size);
+
+/**
+ * Shuffle an array of size_t, as prng_shuffle() does.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param size_t *values
+ *   The array.
+ * @param size_t count
+ *   The number of its values.
+ *
+ * @return enum prng_status
+ *   What prng_shuffle() gives.
+ */
+enum prng_status prng_shuffle_sizes(struct prng *prng, size_t *values, size_t count);
+
+/**
+ * Shuffle an array of double, as prng_shuffle() does.
+ *
+ * @param struct prng *prng
+ *   The generator.
+ * @param double *values
+ *   The array.
+ * @param size_t count
+ *   The number of its values.
+ *
+ * @return enum prng_status
+ *   What prng_shuffle() gives.
+ */
+enum prng_status prng_shuffle_doubles(struct prng *prng, double *values, size_t count);
 
 /**
  * Give the seed of a stream: output number index of SplitMix64, counted from 0.
