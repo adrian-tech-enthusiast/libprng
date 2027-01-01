@@ -81,7 +81,8 @@ version 3.2.0:
 
    ```bash
    VERSION=v3.2.0
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/libprng/releases/download/$VERSION/libprng.so -o /usr/local/lib/libprng.so
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libprng/releases/download/$VERSION/libprng.so.3 -o /usr/local/lib/libprng.so.3
+   sudo ln -sf libprng.so.3 /usr/local/lib/libprng.so
    for header in prng prng_status_codes; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libprng/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done

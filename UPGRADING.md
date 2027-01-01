@@ -54,6 +54,10 @@ gives no number, as `NULL` did.
 
 The library has two headers now. Install both of them.
 
+The file of the library has its main version in its name now: `libprng.so.4`, with `libprng.so` as
+a link to it. The README has both commands. A program that is linked again looks for
+`libprng.so.4` then, and never starts with another main version.
+
 ## From version 2 to version 3
 
 The same seed gives the same numbers as before, and the same samples and orders.
