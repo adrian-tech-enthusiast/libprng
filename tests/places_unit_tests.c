@@ -105,7 +105,7 @@ static int check_every_size(void) {
     for (size_t sample_size = 0; sample_size <= place_count; sample_size++) {
       size_t pool[LARGEST_COUNT];
       fill_entries(pool, LARGEST_COUNT);
-      struct prng twin = prng_start(place_count * (LARGEST_COUNT + 1) + sample_size);
+      struct prng twin = prng_start_stream(sample_size, place_count);
       struct prng prng = twin;
       enum prng_status pool_status = prng_sample(&twin, pool, place_count, sample_size);
       size_t places[LARGEST_COUNT];

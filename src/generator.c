@@ -50,6 +50,12 @@ struct prng prng_start(uint64_t seed) {
   return prng;
 }
 
+/** {@inheritdoc} */
+struct prng prng_start_stream(uint64_t seed, uint64_t index) {
+  uint64_t child_seed = prng_child_seed(seed, index);
+  return prng_start(child_seed);
+}
+
 /**
  * Scramble a word of the state into an output: rotl(s1 * S, R) * T in figure 4 of the
  * paper, with S = 5, R = 7 and T = 9 from its table 3.

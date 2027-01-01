@@ -195,6 +195,26 @@ static int check_seed(const struct known_outputs *known) {
 }
 
 /**
+ * Check the generator of a stream: it is the one that the seed of the stream gives.
+ *
+ * @param const struct known_child *known
+ *   The stream and its seed.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_stream(const struct known_child *known) {
+  struct prng twin = prng_start(known->expected);
+  uint64_t expected[OUTPUT_COUNT];
+  for (size_t i = 0; i < OUTPUT_COUNT; i++) {
+    expected[i] = prng_next(&twin);
+  }
+  struct prng prng = prng_start_stream(known->seed, known->index);
+  bool is_right = gives_outputs(&prng, expected);
+  return unit_test_report("prng_start_stream()", is_right, known->name);
+}
+
+/**
  * Check a million outputs. Each one is mixed into one number, so a single wrong output, or
  * two that change places, give another number.
  *
@@ -236,6 +256,7 @@ int run_generator_unit_tests(void) {
     const struct known_child *known = &known_children[i];
     uint64_t seed = prng_child_seed(known->seed, known->index);
     failures += unit_test_report("prng_child_seed()", seed == known->expected, known->name);
+    failures += check_stream(known);
   }
   failures += check_long_run();
   failures += check_copy();

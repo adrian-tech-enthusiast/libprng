@@ -24,8 +24,8 @@
  *    double number = prng_next_double(&prng);
  *
  * It belongs to one thread at a time. Threads that draw at the same time have a generator each,
- * with a seed from prng_child_seed(). A copy of a generator gives the same numbers as the first
- * one from there on.
+ * from prng_start_stream(). A copy of a generator gives the same numbers as the first one from
+ * there on.
  *
  * The functions that can refuse a call say why: prng_status_codes.h has every answer. Nothing
  * changes then, not even the generator.
@@ -130,6 +130,21 @@ struct prng_weighted_pool {
  *   The generator.
  */
 struct prng prng_start(uint64_t seed);
+
+/**
+ * Start the generator of a stream: prng_start() with the seed that prng_child_seed() gives. A sum
+ * of the seed and the index would be a seed too, but two streams of two seeds could be the same
+ * then.
+ *
+ * @param uint64_t seed
+ *   The seed that all streams have in common.
+ * @param uint64_t index
+ *   The number of the stream, counted from 0.
+ *
+ * @return struct prng
+ *   The generator.
+ */
+struct prng prng_start_stream(uint64_t seed, uint64_t index);
 
 /**
  * Draw a number of 64 bits: one step of xoshiro256**, as figure 4 of the paper has it.
