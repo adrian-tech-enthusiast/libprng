@@ -66,7 +66,7 @@ uses libprng doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.0) or later | rotates and mixes the bits of a word, has the step of SplitMix64, and checks a random number |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.1](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.1) or later | rotates and mixes the bits of a word, has the step of SplitMix64, and checks a random number |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest), and
 `.github/build.sh` fetches it.
@@ -75,12 +75,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libprng/releases). These commands install
-version 4.1.0:
+version 4.1.1:
 
 1. Download the library and its two headers:
 
    ```bash
-   VERSION=v4.1.0
+   VERSION=v4.1.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libprng/releases/download/$VERSION/libprng.so.4 -o /usr/local/lib/libprng.so.4
    sudo ln -sf libprng.so.4 /usr/local/lib/libprng.so
    for header in prng prng_status_codes; do
@@ -210,6 +210,8 @@ int main(void) {
   struct prng prng = prng_start(42);
   enum prng_status status = prng_sample_weighted_places(&prng, weights, 4, places, 2);
   if (status != PRNG_OK) {
+    const char *reason = prng_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   printf("The songs are %s and %s.\n", songs[places[0]], songs[places[1]]);
@@ -246,6 +248,8 @@ int main(void) {
   struct prng prng = prng_start(42);
   enum prng_status status = prng_shuffle(&prng, names, 4, sizeof(names[0]));
   if (status != PRNG_OK) {
+    const char *reason = prng_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   printf("The shuffled names are %s, %s, %s and %s.\n", names[0], names[1], names[2], names[3]);
@@ -272,6 +276,8 @@ int main(void) {
   struct prng prng = prng_start(42);
   enum prng_status status = prng_fill_between(prng_uniform, &prng, -0.1, 0.1, weights, 4);
   if (status != PRNG_OK) {
+    const char *reason = prng_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   printf("%.4f %.4f %.4f %.4f\n", weights[0], weights[1], weights[2], weights[3]);

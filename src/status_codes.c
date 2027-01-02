@@ -30,11 +30,11 @@ const char* prng_status_text(enum prng_status status) {
     case PRNG_NOT_FINITE:
       return "A weight or a limit is NaN or infinite.";
     case PRNG_TOO_LARGE:
-      return "An array is larger than any memory, the sum of the weights is above DBL_MAX / 2, or the distance of two limits is infinite.";
+      return "An array is larger than any memory, such as one whose count went below 0, the sum of the weights is above DBL_MAX / 2, or the distance of two limits is infinite.";
     case PRNG_TOO_FEW_ENTRIES:
       return "The sample is larger than the pool, or than the number of entries with a weight above 0.";
     case PRNG_CALLBACK_FAILED:
-      return "The generator of the program gave a number that isn't in [0, 1).";
+      return "The generator of the program gave a number that isn't 0 or more and less than 1.";
     default:
       return "This number is no status of libprng.";
   }
