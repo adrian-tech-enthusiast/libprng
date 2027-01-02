@@ -568,7 +568,8 @@ static size_t check_refused_typed_shuffles(void) {
 }
 
 /**
- * Check the samples that need no pool: without an array, and with a sample that is too large.
+ * Check the samples that need no pool: without an array, with a sample that is too large, and with
+ * more places than an array can have.
  *
  * @return size_t
  *   The number of failed checks.
@@ -581,6 +582,12 @@ static size_t check_refused_places(void) {
   size_t failures = check_unchanged("places without an array for them", status == PRNG_BAD_ARGUMENT, &prng, places);
   status = prng_sample_places(&prng, ENTRY_COUNT - 1, places, ENTRY_COUNT);
   failures += check_unchanged("more places than there are", status == PRNG_TOO_FEW_ENTRIES, &prng, places);
+  status = prng_sample_places(&prng, MOST_BYTES + 1, places, 1);
+  failures += check_unchanged("one place more than an array can have", status == PRNG_TOO_LARGE, &prng, places);
+  status = prng_sample_places(&prng, SIZE_MAX, places, 1);
+  failures += check_unchanged("a number of places that went below 0", status == PRNG_TOO_LARGE, &prng, places);
+  status = prng_sample_places(&prng, SIZE_MAX, places, 0);
+  failures += check_unchanged("the same number without a draw", status == PRNG_TOO_LARGE, &prng, places);
   status = prng_sample_weighted_places(&prng, good_weights, ENTRY_COUNT, NULL, 1);
   failures += check_unchanged("places by weight without an array for them", status == PRNG_BAD_ARGUMENT, &prng, places);
   status = prng_sample_weighted_places(&prng, NULL, ENTRY_COUNT, places, 1);
