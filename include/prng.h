@@ -298,7 +298,7 @@ enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, 
  * @param struct prng *prng
  *   The generator.
  * @param size_t place_count
- *   The number of places to draw from.
+ *   The number of places to draw from, at most PTRDIFF_MAX: no array has more.
  * @param size_t *places_out
  *   Receives the sample, in the order in which it was drawn.
  * @param size_t sample_size
@@ -307,6 +307,7 @@ enum prng_status prng_sample(struct prng *prng, size_t *pool, size_t pool_size, 
  * @return enum prng_status
  *   PRNG_OK.
  *   PRNG_BAD_ARGUMENT for a NULL argument, and for a generator that nobody started.
+ *   PRNG_TOO_LARGE for more places than any array has. A count that went below 0 is one of these.
  *   PRNG_TOO_FEW_ENTRIES for a sample larger than the number of places.
  */
 enum prng_status prng_sample_places(struct prng *prng, size_t place_count, size_t *places_out, size_t sample_size);
