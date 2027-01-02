@@ -45,8 +45,8 @@ enum prng_status {
   PRNG_NOT_FINITE = 2,
 
   /**
-   * An array is larger than any memory, the sum of the weights is above DBL_MAX / 2, or two limits
-   * have an infinite distance.
+   * An array is larger than any memory, such as one whose count went below 0; the sum of the
+   * weights is above DBL_MAX / 2; or two limits have an infinite distance.
    */
   PRNG_TOO_LARGE = 3,
 

@@ -15,8 +15,8 @@
 
 /**
  * @file array.h
- * @brief What the samples and the shuffle share: whether an array can exist, and how two
- *   entries of a pool change places.
+ * @brief What the functions with an array share: whether it can exist, and how two entries of a
+ *   pool change places.
  */
 
 #ifndef ARRAY_H

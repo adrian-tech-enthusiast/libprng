@@ -242,7 +242,8 @@ typedef double (*prng_uniform_function)(void *context);
  *   PRNG_OK.
  *   PRNG_BAD_ARGUMENT for no generator or no array, and for a maximum that isn't above the minimum.
  *   PRNG_NOT_FINITE for a limit that is NaN or infinite.
- *   PRNG_TOO_LARGE for limits whose distance is infinite.
+ *   PRNG_TOO_LARGE for more values than any array has, such as a count that went below 0, and for
+ *   limits whose distance is infinite.
  *   PRNG_CALLBACK_FAILED when the generator gives a number that isn't in [0, 1). The values before
  *   it are new then, and the others are as they were. The numbers up to it are taken from the
  *   generator.

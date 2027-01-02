@@ -22,6 +22,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <test.h>
 #include "../include/prng.h"
 #include "fill_unit_tests.h"
@@ -30,6 +31,11 @@
  * The number of values in the arrays here.
  */
 #define VALUE_COUNT 4
+
+/**
+ * The most values that an array can have.
+ */
+#define MOST_VALUES ((size_t)PTRDIFF_MAX / sizeof(double))
 
 /**
  * What stands in an array before a call.
@@ -359,6 +365,30 @@ static size_t check_own_generator(void) {
   return failures + unit_test_report("prng_fill_between()", "a generator that nobody started", status == PRNG_CALLBACK_FAILED && written_count == 0);
 }
 
+/**
+ * Check a count that no array can have, and the largest one that it can: the first number is wrong
+ * there, so nothing is written.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_impossible_counts(void) {
+  double values[VALUE_COUNT];
+  clear_values(values);
+  struct prng prng = prng_start(1);
+  struct prng same = prng;
+  enum prng_status below = prng_fill_between(prng_uniform, &prng, 0.0, 1.0, values, (size_t)(3 - 4));
+  enum prng_status above = prng_fill_between(prng_uniform, &prng, 0.0, 1.0, values, MOST_VALUES + 1);
+  bool is_same = (prng_next(&prng) == prng_next(&same));
+  size_t failures = unit_test_report("prng_fill_between()", "a count that went below 0", below == PRNG_TOO_LARGE);
+  failures += unit_test_report("prng_fill_between()", "one value more than an array can have", above == PRNG_TOO_LARGE);
+  failures += unit_test_report("prng_fill_between()", "impossible counts take no number from the generator", is_same);
+  struct prng nobody = {.state = {0}};
+  enum prng_status most = prng_fill_between(prng_uniform, &nobody, 0.0, 1.0, values, MOST_VALUES);
+  size_t written_count = count_written(values, 0);
+  return failures + unit_test_report("prng_fill_between()", "the most values that an array can have", most == PRNG_CALLBACK_FAILED && written_count == 0);
+}
+
 /** {@inheritdoc} */
 size_t run_fill_unit_tests(void) {
   size_t failures = 0;
@@ -373,5 +403,6 @@ size_t run_fill_unit_tests(void) {
   }
   failures += check_arguments();
   failures += check_own_generator();
+  failures += check_impossible_counts();
   return failures;
 }

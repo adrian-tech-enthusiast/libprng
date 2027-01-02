@@ -22,6 +22,7 @@
 #include <stddef.h>
 #include <num_check.h>
 #include "../include/prng.h"
+#include "array.h"
 
 /**
  * Tell whether an array can be filled with the numbers between two limits.
@@ -30,11 +31,16 @@
  *   The lower limit.
  * @param double maximum
  *   The upper limit.
+ * @param size_t count
+ *   How many numbers the array takes.
  *
  * @return enum prng_status
- *   PRNG_OK, or what is wrong with the limits.
+ *   PRNG_OK, or what is wrong with the limits or the count.
  */
-static enum prng_status check_limits(double minimum, double maximum) {
+static enum prng_status check_request(double minimum, double maximum, size_t count) {
+  if (!prng_internal_array_is_possible(count, sizeof(double))) {
+    return PRNG_TOO_LARGE;
+  }
   if (!isfinite(minimum) || !isfinite(maximum)) {
     return PRNG_NOT_FINITE;
   }
@@ -69,7 +75,7 @@ enum prng_status prng_fill_between(prng_uniform_function uniform, void *context,
   if (uniform == NULL || values_out == NULL) {
     return PRNG_BAD_ARGUMENT;
   }
-  enum prng_status status = check_limits(minimum, maximum);
+  enum prng_status status = check_request(minimum, maximum, count);
   if (status != PRNG_OK) {
     return status;
   }
