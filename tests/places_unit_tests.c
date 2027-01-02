@@ -53,7 +53,7 @@
 #define WEIGHT_ROUNDS 5000
 
 /**
- * The size of a sample out of all places that a size_t can count.
+ * The size of a sample out of the most places that an array can have.
  */
 #define FAR_SAMPLE 3
 
@@ -128,15 +128,15 @@ static size_t check_every_size(void) {
  *   0 when the check passed, otherwise 1.
  */
 static size_t check_far_places(void) {
-  static const uint64_t expected[FAR_SAMPLE] = {UINT64_C(0x15780b2e0c2ec716), UINT64_C(0x6104d9866d113a7f), UINT64_C(0xae17533239e499a3)};
+  static const uint64_t expected[FAR_SAMPLE] = {UINT64_C(0x15780b2e0c2ec716), UINT64_C(0x6104d9866d113a7f), UINT64_C(0x2e17533239e499a6)};
   struct prng prng = prng_start(42);
   size_t places[FAR_SAMPLE];
-  enum prng_status status = prng_sample_places(&prng, SIZE_MAX, places, FAR_SAMPLE);
+  enum prng_status status = prng_sample_places(&prng, PTRDIFF_MAX, places, FAR_SAMPLE);
   int wrong_count = 0;
   for (size_t i = 0; i < FAR_SAMPLE; i++) {
     wrong_count += (places[i] == expected[i]) ? 0 : 1;
   }
-  return unit_test_report("prng_sample_places()", "3 of SIZE_MAX places", status == PRNG_OK && wrong_count == 0);
+  return unit_test_report("prng_sample_places()", "3 of PTRDIFF_MAX places", status == PRNG_OK && wrong_count == 0);
 }
 
 /**
