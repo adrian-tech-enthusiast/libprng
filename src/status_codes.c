@@ -34,7 +34,7 @@ const char* prng_status_text(enum prng_status status) {
     case PRNG_TOO_FEW_ENTRIES:
       return "The sample is larger than the pool, or than the number of entries with a weight above 0.";
     case PRNG_CALLBACK_FAILED:
-      return "The generator of the program gave a number that isn't in [0, 1).";
+      return "The generator of the program gave a number that isn't 0 or more and less than 1.";
     default:
       return "This number is no status of libprng.";
   }

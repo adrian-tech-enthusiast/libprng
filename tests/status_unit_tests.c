@@ -59,7 +59,7 @@ static const struct status_test status_tests[] = {
   {"the sentence for PRNG_NOT_FINITE", PRNG_NOT_FINITE, "A weight or a limit is NaN or infinite."},
   {"the sentence for PRNG_TOO_LARGE", PRNG_TOO_LARGE, "An array is larger than any memory, the sum of the weights is above DBL_MAX / 2, or the distance of two limits is infinite."},
   {"the sentence for PRNG_TOO_FEW_ENTRIES", PRNG_TOO_FEW_ENTRIES, "The sample is larger than the pool, or than the number of entries with a weight above 0."},
-  {"the sentence for PRNG_CALLBACK_FAILED", PRNG_CALLBACK_FAILED, "The generator of the program gave a number that isn't in [0, 1)."},
+  {"the sentence for PRNG_CALLBACK_FAILED", PRNG_CALLBACK_FAILED, "The generator of the program gave a number that isn't 0 or more and less than 1."},
   {"the sentence for the number behind them", (enum prng_status)(PRNG_CALLBACK_FAILED + 1), "This number is no status of libprng."},
   {"the sentence for the number before them", (enum prng_status)-1, "This number is no status of libprng."},
 };
