@@ -66,7 +66,7 @@ uses libprng doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.0) or later | rotates and mixes the bits of a word, has the step of SplitMix64, and checks a random number |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.1](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.1) or later | rotates and mixes the bits of a word, has the step of SplitMix64, and checks a random number |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest), and
 `.github/build.sh` fetches it.
@@ -75,12 +75,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libprng/releases). These commands install
-version 4.1.0:
+version 4.1.1:
 
 1. Download the library and its two headers:
 
    ```bash
-   VERSION=v4.1.0
+   VERSION=v4.1.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libprng/releases/download/$VERSION/libprng.so.4 -o /usr/local/lib/libprng.so.4
    sudo ln -sf libprng.so.4 /usr/local/lib/libprng.so
    for header in prng prng_status_codes; do
